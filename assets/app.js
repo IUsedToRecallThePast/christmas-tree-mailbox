@@ -197,6 +197,7 @@
     tickTimer: null,
     busy: false,
     pendingShare: '',
+    letterStyle: 'plain',
   };
 
   /* ------------------------------ 时间 ------------------------------ */
@@ -338,6 +339,7 @@
             ok: true,
             nick: acc.nickname || '好友',
             contact: acc.contact || '',
+            style: styleById(acc.style).id,
             ts: acc.ts || l.bundle.sentAt,
           };
         })
@@ -796,6 +798,7 @@
       '      <div class="field-label"><span>联系方式</span><span class="opt">选填，方便 TA 找到你</span></div>' +
       '      <input class="input" id="contactInput" maxlength="32" placeholder="手机号 / 邮箱 / 其他，选填" autocomplete="off">' +
       '    </div>' +
+      styleField() +
       '    <div class="field">' +
       '      <div class="field-label"><span>留言正文</span><span class="counter" id="msgCounter">0 / ' + MAX_MSG + '</span></div>' +
       '      <textarea class="textarea letter-input" id="msgInput" maxlength="' + MAX_MSG + '" placeholder="写下想对 TA 说的话……&#10;只有收信人，在圣诞夜，才能打开。"></textarea>' +
@@ -804,6 +807,52 @@
       '    <div class="status" id="sealStatus"></div>' +
       '  </div>' +
       '</article>';
+  }
+
+  /* ------------------------------ 信封样式 ------------------------------ */
+
+  var STYLES = [
+    { id: 'plain', name: '素白', icon: '✉️' },
+    { id: 'tree', name: '圣诞树', icon: '🎄' },
+    { id: 'snow', name: '初雪', icon: '❄️' },
+    { id: 'gift', name: '礼物', icon: '🎁' },
+    { id: 'reindeer', name: '驯鹿', icon: '🦌' },
+    { id: 'bell', name: '铃铛', icon: '🔔' },
+  ];
+
+  function styleById(id) {
+    for (var i = 0; i < STYLES.length; i++) if (STYLES[i].id === id) return STYLES[i];
+    return STYLES[0];
+  }
+
+  function styleField() {
+    var cur = rt.letterStyle || 'plain';
+    return '' +
+      '    <div class="field">' +
+      '      <div class="field-label"><span>信封样式</span><span class="opt">收信人打开时看到</span></div>' +
+      '      <div class="style-grid" id="styleGrid">' +
+      STYLES.map(function (s) {
+        return '' +
+          '<button type="button" class="style-chip' + (s.id === cur ? ' is-on' : '') + '"' +
+          ' data-act="pick-style" data-style="' + s.id + '" aria-pressed="' + (s.id === cur) + '">' +
+          '  <span class="sc-prev sc-' + s.id + '"><i>' + s.icon + '</i></span>' +
+          '  <span class="sc-name">' + s.name + '</span>' +
+          '</button>';
+      }).join('') +
+      '      </div>' +
+      '    </div>' +
+      '';
+  }
+
+  function pickStyle(id) {
+    rt.letterStyle = id;
+    var grid = $('#styleGrid');
+    if (!grid) return;
+    $$('.style-chip', grid).forEach(function (el) {
+      var on = el.getAttribute('data-style') === id;
+      el.classList.toggle('is-on', on);
+      el.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
   }
 
   function receiveCard() {
@@ -895,6 +944,7 @@
           '    ' + avatarHTML(m.nick, 'ava-md') +
           '    <span class="letter-main">' +
           '      <span class="letter-name">' + esc(m.nick) + '</span>' +
+          '      <span class="letter-style" title="信封样式 ' + esc(styleById(m.style).name) + '">' + styleById(m.style).icon + '</span>' +
           '      <span class="letter-meta">' + esc(fmtDate(l.receivedAt)) + (m.contact ? ' · ' + esc(m.contact) : '') + '</span>' +
           '    </span>' +
           '    ' + badge +
@@ -1304,6 +1354,7 @@
     var account = {
       nickname: nick,
       contact: contact,
+      style: styleById(rt.letterStyle).id,
       ts: Date.now(),
     };
     var bundle;
@@ -1453,14 +1504,16 @@
     var opened = p && p.ok;
     var b = letter.bundle;
 
+    var style = styleById(m.style);
     var sender =
       '<div class="sender-line">' +
       '  ' + avatarHTML(m.nick, 'ava-lg') +
       '  <div style="min-width:0">' +
       '    <div class="nm">' + esc(m.nick) + '</div>' +
       '    <div class="sub">' +
-      (m.contact ? esc(m.contact) + ' · ' : '') +
-      esc(fmtDate(b.sentAt)) +
+      '      <span class="style-tag">' + style.icon + ' ' + style.name + '</span>' +
+      (m.contact ? ' · ' + esc(m.contact) : '') +
+      ' · ' + esc(fmtDate(b.sentAt)) +
       '    </div>' +
       '  </div>' +
       '</div>';
@@ -1468,7 +1521,10 @@
     var body;
     if (opened) {
       body = sender +
-        '<div class="paper">' + esc(p.text) + '<div class="seal-stamp">圣诞<br>信箱</div></div>' +
+        '<div class="paper theme-' + style.id + '">' + esc(p.text) +
+        '  <div class="seal-stamp">圣诞<br>信箱</div>' +
+        '  <div class="paper-mark">' + style.icon + '</div>' +
+        '</div>' +
         '<div class="paper-footer">' +
         '  <span>签名 ' + esc(String(b.sig || '').slice(0, 12)) + '</span>' +
         '  <span>' + (letter.verified ? '✓ 签名已验证' : '· 无签名') + '</span>' +
@@ -1478,8 +1534,8 @@
         '<div class="note note-warn"><span>⚠️</span><span>' + esc(p.err) + '</span></div>';
     } else {
       body = sender +
-        '<div class="envelope-closed">' +
-        '  <div class="wax">🔒</div>' +
+        '<div class="envelope-closed theme-' + style.id + '">' +
+        '  <div class="wax">' + style.icon + '</div>' +
         '  <h3>这封信被时间锁住了</h3>' +
         '  <p class="lv-sub">这封信是写给收信人的，<br>要等到圣诞夜，并且只有 TA 能打开。</p>' +
         '  <div class="cd-inline">' +
@@ -1487,7 +1543,7 @@
         '    <span data-cd="h">--</span> : <span data-cd="m">--</span> : <span data-cd="s">--</span>' +
         '  </div>' +
         '</div>' +
-        '<div class="note" style="margin-top:14px"><span>🔐</span><span>现在能看到的只有<b>发信人的署名和头像</b>。</span></div>';
+        '<div class="note" style="margin-top:14px"><span>🔐</span><span>现在能看到的只有<b>发信人的署名和信封样式</b>。</span></div>';
     }
 
     var foot =
@@ -1692,6 +1748,7 @@
         copyText(rt.backupText || '').then(function () { toast('备份文本已复制', 'ok'); }).catch(function (e) { toast(e.message, 'err'); });
         break;
       case 'download-backup': downloadBackup(); break;
+      case 'pick-style': pickStyle(node.getAttribute('data-style')); break;
       case 'make-poster': openPoster(); break;
       case 'download-poster': downloadPoster(); break;
       case 'create-mailbox': startCreate(); break;

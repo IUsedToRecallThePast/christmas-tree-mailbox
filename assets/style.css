@@ -1740,3 +1740,146 @@ details.sect > .sect-body { padding-top: 10px; animation: fadeIn 0.25s ease; }
 @media (max-width: 420px) {
   .music-btn { height: 38px; padding: 0 12px 0 10px; bottom: 14px; left: 12px; }
 }
+/* ------------------------------- 信封样式 ------------------------------- */
+
+.style-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.style-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 6px 7px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: rgba(4, 8, 18, 0.5);
+  color: var(--muted);
+  font-size: 11.5px;
+  cursor: pointer;
+  transition: border-color 0.18s, background 0.18s, transform 0.12s, color 0.18s;
+  -webkit-tap-highlight-color: transparent;
+}
+.style-chip:hover { border-color: rgba(255, 255, 255, 0.2); }
+.style-chip:active { transform: scale(0.97); }
+
+.sc-prev {
+  width: 100%;
+  height: 34px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+.sc-prev i { font-style: normal; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.35)); }
+.sc-name { letter-spacing: 0.02em; }
+
+.style-chip.is-on {
+  border-color: rgba(240, 195, 104, 0.6);
+  background: rgba(48, 38, 14, 0.55);
+  color: var(--gold);
+  box-shadow: 0 0 0 2px rgba(240, 195, 104, 0.12);
+}
+
+/* 各样式的主色（选择器预览用） */
+.sc-plain { background: linear-gradient(160deg, #fbf5e6, #efe4cb); }
+.sc-tree { background: linear-gradient(160deg, #e9f6e9, #bfe4c4 60%, #8dcf9d); }
+.sc-snow { background: linear-gradient(160deg, #f2f8ff, #cfe4fb 60%, #a8cdf2); }
+.sc-gift { background: linear-gradient(160deg, #fdeaea, #f4bcbc 60%, #d98a8a); }
+.sc-reindeer { background: linear-gradient(160deg, #f6ece0, #dcc3a8 60%, #b99271); }
+.sc-bell { background: linear-gradient(160deg, #fff6da, #f3d98d 60%, #d8b355); }
+
+/* 信纸主题 */
+.paper.theme-tree {
+  background-color: #f2faf1;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(232, 248, 233, 0)),
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(47, 120, 80, 0.13) 31px 32px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(47, 120, 80, 0.22);
+  border-left: 5px solid #2f9668;
+}
+
+.paper.theme-snow {
+  background-color: #f4f9ff;
+  background-image:
+    radial-gradient(circle at 12% 18%, rgba(140, 190, 240, 0.25) 0 2px, transparent 2px),
+    radial-gradient(circle at 78% 62%, rgba(140, 190, 240, 0.22) 0 2px, transparent 2px),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(226, 240, 255, 0));
+  background-size: 46px 46px, 62px 62px, 100% 100%;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(110, 160, 210, 0.28);
+  border-left: 5px solid #6fa8d8;
+}
+
+.paper.theme-gift {
+  background-color: #fdf3f1;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(255, 236, 232, 0)),
+    repeating-linear-gradient(135deg, rgba(200, 70, 60, 0.06) 0 10px, transparent 10px 20px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(200, 90, 70, 0.24);
+  border-left: 5px solid #d4635a;
+}
+
+.paper.theme-reindeer {
+  background-color: #f8f0e6;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.55), rgba(248, 240, 230, 0)),
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(140, 100, 60, 0.12) 31px 32px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(150, 110, 70, 0.24);
+  border-left: 5px solid #b08a63;
+}
+
+.paper.theme-bell {
+  background-color: #fdf8e6;
+  background-image:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.6), rgba(253, 246, 222, 0)),
+    repeating-linear-gradient(180deg, transparent 0 31px, rgba(170, 130, 40, 0.12) 31px 32px);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.4), inset 0 0 0 1px rgba(180, 140, 50, 0.26);
+  border-left: 5px solid #d9b45a;
+}
+
+/* 信纸角落的水印 */
+.paper-mark {
+  position: absolute;
+  right: 14px;
+  top: 10px;
+  font-size: 26px;
+  opacity: 0.16;
+  pointer-events: none;
+  filter: grayscale(0.2);
+}
+
+/* 信封（未开启）也带上样式 */
+.envelope-closed.theme-tree { background: radial-gradient(120% 100% at 50% 0%, rgba(70, 200, 140, 0.16), transparent 60%), linear-gradient(180deg, #17352a, #0b1d16); border-color: rgba(80, 200, 140, 0.3); }
+.envelope-closed.theme-snow { background: radial-gradient(120% 100% at 50% 0%, rgba(120, 170, 240, 0.18), transparent 60%), linear-gradient(180deg, #18263f, #0b1220); border-color: rgba(120, 170, 240, 0.3); }
+.envelope-closed.theme-gift { background: radial-gradient(120% 100% at 50% 0%, rgba(220, 90, 80, 0.18), transparent 60%), linear-gradient(180deg, #33191a, #180b0c); border-color: rgba(220, 100, 90, 0.32); }
+.envelope-closed.theme-reindeer { background: radial-gradient(120% 100% at 50% 0%, rgba(190, 140, 90, 0.18), transparent 60%), linear-gradient(180deg, #2b2118, #150f0a); border-color: rgba(190, 145, 95, 0.3); }
+.envelope-closed.theme-bell { background: radial-gradient(120% 100% at 50% 0%, rgba(230, 190, 90, 0.18), transparent 60%), linear-gradient(180deg, #2f2713, #17120a); border-color: rgba(230, 195, 100, 0.32); }
+
+/* 发件人行里的样式标签 */
+.style-tag {
+  display: inline-block;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(240, 195, 104, 0.12);
+  border: 1px solid rgba(240, 195, 104, 0.22);
+  color: var(--gold);
+  font-size: 10.5px;
+  letter-spacing: 0.02em;
+}
+
+/* 列表里的样式小图标 */
+.letter-style {
+  margin-left: 6px;
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+@media (max-width: 420px) {
+  .style-grid { gap: 7px; }
+  .sc-prev { height: 30px; font-size: 15px; }
+  .style-chip { font-size: 11px; padding: 7px 4px 6px; }
+}
