@@ -1608,3 +1608,36 @@ details.sect > .sect-body { padding-top: 10px; animation: fadeIn 0.25s ease; }
   .ornament-body { animation: none !important; }
   .light { opacity: 0.85; }
 }
+/* ------------------------------- 技术说明弹层 ------------------------------- */
+
+.crypto-body {
+  font-size: 13px;
+  line-height: 1.95;
+  color: var(--ink-soft);
+  max-height: 58vh;
+  overflow-y: auto;
+  padding-right: 6px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.crypto-h {
+  margin: 18px 0 8px;
+  font-size: 13.5px;
+  color: var(--gold);
+  letter-spacing: 0.02em;
+}
+.crypto-h:first-child { margin-top: 0; }
+
+.crypto-p {
+  margin: 0 0 10px;
+}
+
+.crypto-code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  font-family: var(--mono);
+  font-size: 11.5px;
+  color: #d7e0f0;
+  word-break: break-all;
+}

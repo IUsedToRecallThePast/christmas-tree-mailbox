@@ -2,67 +2,119 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060a17">
 <title>隐私说明 · 圣诞树信箱</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
-<link rel="stylesheet" href="assets/style.css">
 <style>
-  .doc { max-width: 720px; margin: 0 auto; padding: 28px 18px 70px; position: relative; z-index: 3; }
-  .doc h1 { font-family: var(--serif); font-size: 26px; letter-spacing: .08em; margin: 10px 0 6px; }
-  .doc .meta { color: var(--dim); font-size: 12px; margin-bottom: 26px; }
-  .doc h2 { font-size: 15px; margin: 26px 0 8px; color: var(--gold-soft); letter-spacing: .04em; }
-  .doc p, .doc li { font-size: 13.5px; line-height: 1.95; color: var(--ink-soft); }
-  .doc ul { padding-left: 20px; }
-  .doc code { font-family: var(--mono); font-size: 12px; color: var(--gold); }
+  :root {
+    --bg: #060a17;
+    --ink: #eef2fb;
+    --muted: #97a3bd;
+    --dim: #6b7891;
+    --gold: #f0c368;
+    --line: rgba(255, 255, 255, 0.08);
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 40px 20px 80px;
+    background: radial-gradient(900px 600px at 50% -10%, #12203f 0%, var(--bg) 60%);
+    color: var(--ink);
+    font: 15px/1.85 -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 660px; margin: 0 auto; }
+  .back {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 26px;
+    color: var(--gold);
+    text-decoration: none;
+    font-size: 13px;
+  }
+  h1 {
+    margin: 0 0 6px;
+    font-size: 26px;
+    letter-spacing: 0.04em;
+    font-family: "Songti SC", "Noto Serif SC", "STSong", "SimSun", serif;
+    color: var(--gold);
+  }
+  .lead { margin: 0 0 34px; color: var(--muted); font-size: 13.5px; }
+  h2 {
+    margin: 34px 0 10px;
+    font-size: 15.5px;
+    color: var(--ink);
+    padding-left: 11px;
+    border-left: 3px solid var(--gold);
+    line-height: 1.4;
+  }
+  p { margin: 0 0 12px; color: #c6cfdf; }
+  ul { margin: 0 0 12px; padding-left: 20px; color: #c6cfdf; }
+  li { margin-bottom: 7px; }
+  b { color: var(--ink); }
+  code {
+    padding: 1px 5px;
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.06);
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+    font-size: 12.5px;
+    color: #cfd8ea;
+  }
+  .card {
+    margin: 22px 0;
+    padding: 16px 18px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.03);
+  }
+  .card.ok { border-color: rgba(96, 200, 150, 0.35); background: rgba(46, 140, 102, 0.1); }
+  .card p:last-child { margin-bottom: 0; }
+  .foot { margin-top: 44px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--dim); font-size: 12.5px; }
 </style>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand">
-    <span class="brand-mark" aria-hidden="true">🎄</span>
-    <span class="brand-text"><b>圣诞树信箱</b><i>Privacy</i></span>
-  </div>
-  <div class="topbar-right"><a class="btn btn-sm" href="index.html">← 回到信箱</a></div>
-</header>
+<div class="wrap">
+  <a class="back" href="index.html">← 回到信箱</a>
 
-<div class="doc">
   <h1>隐私说明</h1>
-  <p class="meta">最近更新：<span id="d">2026-12-13</span></p>
+  <p class="lead">最后一句话先说完：这是个纯静态网页，我们什么都收不到，也没有人能偷看你的信。</p>
 
-  <h2>一、我们收集什么</h2>
+  <div class="card ok">
+    <p><b>我们收集的信息：0 项。</b></p>
+  </div>
+
+  <h2>一、这个网页没有后端</h2>
+  <p>它只是几个静态文件（<code>index.html</code> 加 4 个本地 JS/CSS）。没有服务器程序、没有数据库、没有接口、没有账号系统。你写的内容从来不会被「发送」到任何地方 —— 我这边没有任何地方可以接收它。</p>
+
+  <h2>二、信在你自己手里</h2>
   <ul>
-    <li><b>你填写的昵称与联系方式</b>：只写进你要发出去的那封信里，加密后由你转发给收信人。</li>
-    <li><b>信件内容</b>：在浏览器里加密后才变成可以转发的文字。</li>
+    <li><b>钥匙和信件</b>都存在你自己浏览器的 <code>localStorage</code> 里。</li>
+    <li>清除浏览器数据，它们就彻底消失（所以才有「导出备份文本」）。</li>
+    <li>换设备要靠那段备份文字自己搬，我们搬不了 —— 因为没有服务器。</li>
   </ul>
 
-  <h2>二、我们不收集什么</h2>
+  <h2>三、没有人能偷看</h2>
+  <p>信在离开写信人的浏览器之前，就已经被加密成一段谁也读不懂的文字。要解开它必须同时具备两样东西：</p>
   <ul>
-    <li>不需要注册，不收集手机号、通讯录、位置、相册。</li>
-    <li>不收集你的浏览记录，不接入第三方统计或广告。</li>
+    <li><b>留言私钥</b>：圣诞夜才公布；</li>
+    <li><b>收信人的信箱钥匙</b>：只存在收信人自己的设备上，从来没上传过。</li>
+  </ul>
+  <p>缺任何一把都解不开。所以即使是这个网页的作者，也读不到任何人的信 —— 不是「承诺不看」，而是<b>没有能力看</b>。</p>
+  <p>那段密文通过微信/QQ 等聊天工具转发，途中经过的是聊天软件，不是本站；别人截获了也只是一串乱码。</p>
+
+  <h2>四、你可能会问</h2>
+  <ul>
+    <li><b>有 Cookie 吗？</b>没有。有统计、广告、第三方脚本吗？没有，一个外部请求都没有。</li>
+    <li><b>会记录我的 IP 吗？</b>网页本身不会。托管平台（GitHub Pages / Vercel）像所有网站一样会留有常规访问日志，但它们拿到的只是「有人打开了这个静态文件」，看不到任何信件内容 —— 内容从不经过它们。</li>
+    <li><b>怎么看是不是真的？</b>按 F12 打开网络面板，刷新一次：只会看到这几份静态文件，没有任何上传请求。加解密全部在 <code>assets/crypto.js</code> 里，可以逐行读。</li>
   </ul>
 
-  <h2>三、数据存在哪里</h2>
-  <ul>
-    <li><b>浏览器本地</b>：信箱钥匙、信件密文、界面设置都存在你自己的浏览器 <code>localStorage</code> 里。</li>
-    <li><b>服务器</b>：本站是纯静态页面，没有任何后端，不上传、不保存任何内容。</li>
-    <li><b>转发过程</b>：信件是一段密文，通过你选择的聊天工具转发，第三方也读不懂。</li>
-  </ul>
+  <h2>五、唯一要小心的事</h2>
+  <p>不是隐私，是钥匙：<b>备份文本丢了就再也打不开自己的信箱</b>。请把它存在只有你能拿到的地方（备忘录、离线文件），不要发给别人 —— 那串文字里有你的钥匙。</p>
 
-  <h2>四、加密方式</h2>
-  <p>留言正文使用 ECDH(P-256) + HKDF + AES-256-GCM 加密，需要「阅读密钥」和「收信人的信箱钥匙」两把私钥同时在场才能解开。私钥只保存在设备本地，不会上传。</p>
-
-  <h2>五、你的权利</h2>
-  <ul>
-    <li>随时在「账户与安全」里导出备份、查看钥匙卡、或清空本机全部数据。</li>
-    <li>清空后本机不再保留任何身份、钥匙与信件。</li>
-  </ul>
-
-  <h2>六、联系</h2>
-  <p>如有疑问，请联系站点维护者。</p>
-
-  <p style="margin-top:34px"><a href="index.html">返回圣诞树信箱</a></p>
+  <p class="foot">这份说明随时可以对照 <a href="index.html" style="color:#f0c368">首页</a> 的「这是怎么做到的？」一起看，里面写了具体的加密方式。</p>
 </div>
-
-<script>document.getElementById('d').textContent = new Date().toISOString().slice(0,10);</script>
 </body>
 </html>

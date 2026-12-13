@@ -480,7 +480,7 @@
     if (clock) {
       if (rt.key1State === 'valid') clock.textContent = '信箱已开启';
       else if (p.total > 0) clock.textContent = p.d + ' 天 ' + pad2(p.h) + ':' + pad2(p.m) + ':' + pad2(p.s);
-      else clock.textContent = '等待公布密钥';
+      else clock.textContent = '等待开信';
     }
   }
 
@@ -546,11 +546,11 @@
       '<div class="gate-card">' +
       '  <div class="gate-art">📥</div>' +
       '  <h2 class="gate-title">从文本导入</h2>' +
-      '  <p class="gate-sub">粘贴之前导出的备份文本（<code>CMB2-BACKUP.</code> 开头），<br>或者单张钥匙卡（<code>CMB2-K2.</code> 开头）。</p>' +
+      '  <p class="gate-sub">粘贴之前导出的那段备份文字；<br>或者只粘贴钥匙卡。</p>' +
       '  <div class="gate-body">' +
       '    <div class="field">' +
       '      <div class="field-label"><span>备份文本</span><span class="opt">只在本机解析</span></div>' +
-      '      <textarea class="textarea mono" id="importInput" placeholder="CMB2-BACKUP.……  或  CMB2-K2.……" style="min-height:130px"></textarea>' +
+      '      <textarea class="textarea mono" id="importInput" placeholder="粘贴备份文字或钥匙卡…" style="min-height:130px"></textarea>' +
       '    </div>' +
       '    <button type="button" class="btn btn-gold btn-block" data-act="do-import">导入</button>' +
       '    <div class="status" id="importStatus"></div>' +
@@ -569,7 +569,7 @@
       '  <p class="gate-sub">程序会生成一把 256 位高强度钥匙，直接交给你保管 —— <br>没有口令，也就没法被爆破。</p>' +
       '  <div class="gate-body">' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>信箱名称</span><span class="opt">会显示在分享码里</span></div>' +
+      '      <div class="field-label"><span>信箱名称</span><span class="opt">好友写信时能看到</span></div>' +
       '      <input class="input" id="setupName" maxlength="20" value="我的信箱">' +
       '    </div>' +
       '    <button type="button" class="btn btn-gold btn-block" data-act="do-setup">生成我的信箱钥匙</button>' +
@@ -613,19 +613,19 @@
     if (note) {
       note.className = 'unlock-note';
       if (unlocked) {
-        note.innerHTML = '🎄 信箱已开启：阅读密钥 + 你的信箱钥匙同时在场，树上的信才能读。' +
+        note.innerHTML = '🎄 信箱已开启，树上的信都可以看了。' +
           (rt.key1FromUrl
-            ? '<br><span style="color:var(--gold-deep)">提醒：阅读密钥在地址栏里，分享网页时请用「复制分享链接」。</span>'
+            ? '<br><span style="color:var(--gold-deep)">提醒：这个网页地址现在带着开信的钥匙，分享给别人时请用「复制链接」。</span>'
             : '');
         note.classList.add('is-open');
       } else if (rt.key1State === 'invalid') {
-        note.textContent = '⚠️ 阅读密钥有问题：' + rt.key1Error;
+        note.textContent = '⚠️ 开信的钥匙有问题：' + rt.key1Error;
       } else if (leftMs() > 0) {
         note.innerHTML = db.owner
-          ? '阅读密钥会在圣诞夜公布。<span data-cd-text></span>后，树上的信就能拆开。'
+          ? '圣诞夜会公布开信的钥匙。<span data-cd-text></span>后，树上的信就能拆开。'
           : '正文被两把钥匙锁着，圣诞夜才会打开。<span data-cd-text></span>后。';
       } else {
-        note.textContent = '⏳ 时间已经到了，但树主还没把阅读密钥挂上树 —— 再等等。';
+        note.textContent = '⏳ 时间已经到了，但开信的钥匙还没挂上 —— 再等等。';
         note.classList.add('is-wait');
       }
     }
@@ -641,7 +641,7 @@
         tag.textContent = '⏳ 时间锁 · ' + leftText();
       } else {
         tag.className = 'stage-tag';
-        tag.textContent = '⏳ 等待公布阅读密钥';
+        tag.textContent = '⏳ 等待开信的钥匙';
       }
     }
 
@@ -657,7 +657,7 @@
     if (!db.owner) {
       sub.textContent = '写完这封信，把它交给收信人，TA 会挂到自己的圣诞树上。';
     } else if (db.letters.length === 0) {
-      sub.textContent = '树已经种好了。把分享码发给好友，等第一封信挂上来。';
+      sub.textContent = '树已经种好了。把海报发给好友，等第一封信挂上来。';
     } else {
       sub.textContent = C.tagline || '把想说的话挂上树，等圣诞夜的钟声替你拆开。';
     }
@@ -748,17 +748,17 @@
       '    <div class="card-icon">💌</div>' +
       '    <div class="card-title-wrap">' +
       '      <h2 class="card-title">写一封信</h2>' +
-      '      <p class="card-desc">粘贴好友的分享码，写下留言。署名和正文会分别锁给收信人和圣诞夜。</p>' +
+      '      <p class="card-desc">把好友发来的邀请粘贴进来，写下留言；署名和正文都会锁给收信人。</p>' +
       '    </div>' +
       '  </div>' +
       '  <div class="card-body">' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>收信人的分享码</span><span class="opt">CMB2-SHARE 开头</span></div>' +
-      '      <input class="input mono" id="shareInput" placeholder="粘贴好友发来的分享码" value="' + esc(shareVal) + '" autocomplete="off" spellcheck="false">' +
+      '      <div class="field-label"><span>收信人</span><span class="opt">粘贴好友发来的邀请</span></div>' +
+      '      <input class="input mono" id="shareInput" placeholder="粘贴好友发来的链接或邀请码" value="' + esc(shareVal) + '" autocomplete="off" spellcheck="false">' +
       '      <div class="status" id="shareStatus"></div>' +
       '    </div>' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>署名</span><span class="opt">加密后只有收信人能看</span></div>' +
+      '      <div class="field-label"><span>署名</span><span class="opt">只有收信人能看</span></div>' +
       '      <input class="input" id="nickInput2" maxlength="16" placeholder="你的昵称" value="" autocomplete="off">' +
       '    </div>' +
       '    <div class="field">' +
@@ -767,7 +767,7 @@
       '    </div>' +
       '    <div class="field">' +
       '      <div class="field-label"><span>留言正文</span><span class="counter" id="msgCounter">0 / ' + MAX_MSG + '</span></div>' +
-      '      <textarea class="textarea letter-input" id="msgInput" maxlength="' + MAX_MSG + '" placeholder="写下想对 TA 说的话……&#10;正文会用「公钥1 + 公钥2」一起上锁，我和网页都读不到。"></textarea>' +
+      '      <textarea class="textarea letter-input" id="msgInput" maxlength="' + MAX_MSG + '" placeholder="写下想对 TA 说的话……&#10;只有收信人，在圣诞夜，才能打开。"></textarea>' +
       '    </div>' +
       '    <button type="button" class="btn btn-gold btn-block" data-act="do-seal">🔒 封存这封信</button>' +
       '    <div class="status" id="sealStatus"></div>' +
@@ -776,7 +776,6 @@
   }
 
   function receiveCard() {
-    var fp = db.owner.fp;
     return '' +
       '<article class="card">' +
       '  <div class="card-head">' +
@@ -788,17 +787,11 @@
       '  </div>' +
       '  <div class="card-body">' +
       '    <button type="button" class="btn btn-gold btn-block" data-act="make-poster">🎄 导出分享海报</button>' +
-      '    <p class="gate-hint" style="margin-top:10px">海报里有二维码和你的信箱信息，保存后发微信即可。</p>' +
-      '    <div class="poster-meta">' +
-      '      <span class="fp"><b>信箱指纹</b> ' + esc(fmtFp(fp)) + '</span>' +
-      '      <span>' +
-      '        <button type="button" class="linkbtn" data-act="copy-share-link">复制链接</button>' +
-      '        <button type="button" class="linkbtn" data-act="copy-share">复制分享码</button>' +
-      '      </span>' +
-      '    </div>' +
+      '    <p class="gate-hint" style="margin-top:10px">海报里有二维码，保存后发微信即可。' +
+      '      <button type="button" class="linkbtn" data-act="copy-share-link">复制链接</button></p>' +
       '    <div class="qr-sep"></div>' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>好友转发来的信件</span><span class="opt">含 CMB2-LETTER</span></div>' +
+      '      <div class="field-label"><span>好友转发来的信件</span></div>' +
       '      <textarea class="textarea mono" id="receiveInput" placeholder="把好友发来的整段文字粘贴到这里……" style="min-height:120px"></textarea>' +
       '    </div>' +
       '    <button type="button" class="btn btn-green btn-block" data-act="do-receive">检验并挂上圣诞树</button>' +
@@ -906,7 +899,7 @@
       '  <div class="card-body">' +
       '    <div class="kv"><span>信箱</span><span>' + esc(o.name || '--') + '</span></div>' +
       '    <div class="kv"><span>创建于</span><span>' + esc(fmtDate(o.createdAt)) + '</span></div>' +
-      '    <div class="kv"><span>指纹</span><span class="mono">' + esc(fmtFp(o.fp)) + '</span></div>' +
+      '    <div class="kv"><span>信件</span><span>' + db.letters.length + ' 封</span></div>' +
       '    <div class="card-foot" style="margin-top:14px">' +
       '      <button type="button" class="btn btn-gold btn-sm" data-act="export-backup">导出备份文本</button>' +
       '      <button type="button" class="btn btn-sm" data-act="show-keycard">查看钥匙卡</button>' +
@@ -916,7 +909,7 @@
       '      <div class="sect-body">' +
       '        <div class="card-foot" style="margin-top:0">' +
       '          <button type="button" class="btn btn-sm" data-act="goto-import">从文本导入</button>' +
-      '          <button type="button" class="btn btn-sm" data-act="show-crypto">加密原理</button>' +
+      '          <button type="button" class="btn btn-sm" data-act="show-crypto">这是怎么做到的？</button>' +
       '          <button type="button" class="btn btn-sm" data-act="lock-device">锁定本机</button>' +
       '          <button type="button" class="btn btn-danger btn-sm" data-act="reset-owner">清空并重新开始</button>' +
       '        </div>' +
@@ -1103,7 +1096,7 @@
       '    <div class="keycard-icon">🗝️</div>' +
       '    <div>' +
       '      <b>你的信箱钥匙</b>' +
-      '      <span>CMB2-K2 · P-256 · 256 位</span>' +
+      '      <span>高强度密钥</span>' +
       '    </div>' +
       '  </div>' +
       '  <pre class="keycard-code" id="keycardCode">' + esc(code) + '</pre>' +
@@ -1260,8 +1253,8 @@
     var nick = String((($('#nickInput2') || {}).value) || '').trim();
     var contact = String((($('#contactInput') || {}).value) || '').trim();
 
-    if (!rt.share) { toast('先填一个有效的分享码', 'err'); return; }
-    if (!rt.pub1) { toast('这个网页还没有配置公钥1，暂时无法写信', 'err'); return; }
+    if (!rt.share) { toast('先粘贴好友发来的邀请', 'err'); return; }
+    if (!rt.pub1) { toast('这个网页还没配置好，暂时无法写信', 'err'); return; }
     if (!nick) { toast('写个署名吧', 'err'); return; }
     if (!text.trim()) { toast('还没写内容呢', 'err'); return; }
     if (text.length > MAX_MSG) { toast('太长了，最多 ' + MAX_MSG + ' 字', 'err'); return; }
@@ -1453,7 +1446,7 @@
         '<div class="envelope-closed">' +
         '  <div class="wax">🔒</div>' +
         '  <h3>这封信被时间锁住了</h3>' +
-        '  <p class="lv-sub">正文用「公钥1 + 公钥2」一起上锁，<br>要等圣诞夜公布阅读密钥，同时用你的信箱钥匙才能打开。</p>' +
+        '  <p class="lv-sub">这封信是写给收信人的，<br>要等到圣诞夜，并且只有 TA 能打开。</p>' +
         '  <div class="cd-inline">' +
         '    <span data-cd="d">--</span> 天 ' +
         '    <span data-cd="h">--</span> : <span data-cd="m">--</span> : <span data-cd="s">--</span>' +
@@ -1464,7 +1457,7 @@
 
     var foot =
       '<div class="card-foot" style="justify-content:space-between;margin-top:18px">' +
-      '  <button type="button" class="btn btn-sm" data-act="show-crypto">这封信怎么加密的</button>' +
+      '  <button type="button" class="btn btn-sm" data-act="show-crypto">这是怎么做到的？</button>' +
       '  <button type="button" class="btn btn-danger btn-sm" data-act="del-letter" data-id="' + esc(id) + '">从树上取下</button>' +
       '</div>';
 
@@ -1474,7 +1467,7 @@
 
   function openSealedModal() {
     openModal(
-      '<div class="note note-ok" style="margin-bottom:14px"><span>✓</span><span>已用两把锁封好：署名锁给收信人，正文锁给「阅读密钥 + 收信人的信箱钥匙」。</span></div>' +
+      '<div class="note note-ok" style="margin-bottom:14px"><span>✓</span><span>封好了。把下面这段文字发给收信人，TA 在圣诞夜打开。</span></div>' +
       '<pre class="out-text" id="sealedOutModal">' + esc(rt.sealedText) + '</pre>' +
       '<div class="card-foot" style="margin-top:14px">' +
       '  <button type="button" class="btn btn-gold btn-block" data-act="copy-letter">复制全文</button>' +
@@ -1486,30 +1479,80 @@
 
   function showShareHint() {
     openModal(
-      '<div class="note" style="margin-bottom:14px"><span>💡</span><span>分享码只是一串公钥，公开也不会泄露任何内容。但请别发到公开群里，否则陌生人也能给这棵树写信。</span></div>' +
+      '<div class="note" style="margin-bottom:14px"><span>💡</span><span>邀请链接公开也不会泄露任何内容。但请别发到公开群里，否则陌生人也能给这棵树写信。</span></div>' +
       '<ol style="margin:0;padding-left:20px;font-size:13px;line-height:2;color:var(--muted)">' +
-      '<li>点「复制分享链接」，链接里已经带上分享码；</li>' +
-      '<li>把链接或分享码直接发给好友；</li>' +
-      '<li>好友打开链接、写下留言，得到一段「时光信」文本；</li>' +
-      '<li>好友把那一段文本转发给你；</li>' +
+      '<li>点「导出分享海报」，保存图片后发给好友；</li>' +
+      '<li>好友扫码（或打开你复制的链接），写下留言；</li>' +
+      '<li>好友会得到一段「时光信」文字，转发给你；</li>' +
       '<li>你粘贴到「收信」，信就挂上树了。</li>' +
       '</ol>',
       { title: '怎么发给好友', autofocus: false }
     );
   }
 
+  /* ------------------------------ 技术说明（给好奇的人） ------------------------------ */
+
   function showCrypto() {
+    var h = function (t) { return '<h4 class="crypto-h">' + t + '</h4>'; };
+    var p = function (t) { return '<p class="crypto-p">' + t + '</p>'; };
+    var code = function (t) { return '<code class="crypto-code">' + esc(t) + '</code>'; };
+
     openModal(
-      '<div class="note" style="margin-bottom:16px"><span>🧩</span><span>所有加解密都在你的浏览器里完成，没有服务器参与 —— 这个网页本身就是静态文件。</span></div>' +
-      '<div style="font-size:13px;line-height:1.95;color:var(--ink-soft)">' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">1 · 信箱钥匙（密钥2）</b><br>程序生成一把 256 位 P-256 私钥，以「钥匙卡」交给你。没有口令，也就没有可被爆破的密码；代价是丢了找不回。这把钥匙同时就是你的「账号」，换设备粘贴它就能进。</p>' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">2 · 留言密钥（密钥1）</b><br>公钥1 写在网页里，只能上锁；私钥1 平时是占位符，圣诞夜才公布。</p>' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">3 · 双密钥上锁</b><br>正文同时用公钥1 和公钥2 做 ECDH，两段共享密钥拼起来才推导出 AES 密钥。<b>少任何一把私钥都解不开</b> —— 所以即使圣诞夜公开了私钥1，别人也读不到你的信。</p>' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">4 · 署名</b><br>署名和联系方式用公钥2 加密（只有收信人能解），整封信再用寄信设备的临时密钥签名，防止途中被改。</p>' +
-      '<p style="margin:0"><b style="color:var(--gold)">5 · 转交</b><br>信件是一段密文，通过你常用的聊天工具转发，服务器全程不参与。</p>' +
+      '<div class="note" style="margin-bottom:16px"><span>🧩</span><span>这一页是给好奇的人看的。用不到也没关系 —— 点前面那些按钮就够了。</span></div>' +
+      '<div class="crypto-body">' +
+
+      h('一句话') +
+      p('这个网页没有任何后端。所有加解密都在你的浏览器里用 WebCrypto 完成，信件是一段密文，靠聊天软件转发。') +
+
+      h('1 · 两把钥匙') +
+      p('信箱钥匙（密钥2）：创建信箱时由程序生成一对 P-256 密钥，私钥以「钥匙卡」（' + code('CMB2-K2.') + ' 开头）交给你。它同时是账号和收信密钥，没有口令派生，所以也没有可被爆破的密码 —— 代价是丢了找不回。') +
+      p('留言密钥（密钥1）：公钥1 写在 ' + code('assets/config.js') + ' 里，只能上锁；私钥1 平时是占位符，圣诞夜才公布（改配置，或访问 ' + code('#k1=CMB2-K1.…') + '）。') +
+
+      h('2 · 为什么两把钥匙缺一不可') +
+      p('正文不是「加密两次」，而是一次加密、两把钥匙共同参与：' +
+        '<br>· 寄信端：临时密钥 A × 公钥1 → sharedA；临时密钥 B × 公钥2 → sharedB；' +
+        '<br>· ' + code('HKDF-SHA256(sharedA‖sharedB)') + ' → 一把 AES-256-GCM 密钥 → 加密正文。' +
+        '<br>读信时要重新算出同一段 HKDF 输入，缺私钥1 或私钥2 都算不出来。') +
+      p('所以圣诞夜公开私钥1 之后，别人仍然没有收信人的私钥2，读不到信；而收信人两把都有，全部能读。') +
+
+      h('3 · 防篡改') +
+      p('密文用 AES-GCM，附带 AAD：' + code('cmb/message/v1|<收信人指纹>|<信件id>') + '。密文被改一个字节、或被塞给另一个信箱，校验直接失败。') +
+      p('整封信还会用寄信设备的临时 ECDSA P-256 密钥签名（' + code('CMB2-LETTER.') + ' v3 里的 ' + code('sig') + '），收信人用信里带的公钥离线验签，所以转述、截断、改署名都会被拒收。') +
+
+      h('4 · 几个前缀') +
+      p(code('CMB2-PUB1.') + ' 留言公钥　' + code('CMB2-K1.') + ' 留言私钥　' + code('CMB2-K2.') + ' 钥匙卡（信箱私钥）') +
+      p(code('CMB2-SHARE.') + ' 分享码（公钥 + 昵称）　' + code('CMB2-LETTER.') + ' 一封信　' + code('CMB2-BACKUP.') + ' 备份（钥匙 + 全部密文）') +
+      p('每个信箱还有一个「指纹」：公钥的 SHA-256 前 22 位。名字可以重名，指纹不会；海报上印的就是它，用来防止有人拿一个「名字对、公钥不对」的假分享码冒充收信人。') +
+
+      h('5 · 时间锁有多硬') +
+      p('诚实地说：<b>「不到圣诞读不了」靠的是私钥1 还没公布</b>，不是数学上的时间锁。任何拿到私钥1 的人，任何时间都能解。真正的定时公开需要可信时间源（drand / tlock 这类），本页面没有用。') +
+
+      h('6 · 没有任何网络请求') +
+      p('页面只有 ' + code('index.html') + ' + 4 个本地 JS/CSS 文件，打开浏览器开发者工具的 Network 面板可以看到：除了这些静态文件，没有任何请求。二维码、海报都是本机 Canvas 画的，不调用任何在线服务。') +
+
       '</div>' +
-      '<div class="note note-warn" style="margin-top:16px"><span>⚠️</span><span>要诚实地说：<b>「不到圣诞读不了」靠的是私钥1 还没公布</b>，而不是数学上的时间锁。真正的定时公开需要可信时间服务器。</span></div>',
-      { title: '这把锁是怎么工作的', autofocus: false }
+      '<div class="note note-warn" style="margin-top:16px"><span>⚠️</span><span>整页没有第三方库、没有统计脚本、没有 Cookie。想核对就按 F12 看源码 —— 加解密全部在 ' + code('assets/crypto.js') + '（约 600 行）。</span></div>',
+      { title: '这是怎么做到的', autofocus: false }
+    );
+  }
+
+  function showPrivacy() {
+    openModal(
+      '<div class="note note-ok" style="margin-bottom:16px"><span>🔒</span><span>这里是纯静态网页。没有账号，没有服务器，我们什么都收不到。</span></div>' +
+      '<div class="crypto-body">' +
+      '<h4 class="crypto-h">我们没有的东西</h4>' +
+      '<p class="crypto-p">没有后端、没有数据库、没有注册登录、没有手机号/邮箱、没有 Cookie、没有统计和广告脚本、没有任何第三方请求。</p>' +
+      '<h4 class="crypto-h">信在哪里</h4>' +
+      '<p class="crypto-p">在你自己浏览器的 localStorage 里：钥匙、信件密文、界面设置。清除浏览器数据就全没了；想搬家就「导出备份文本」。</p>' +
+      '<h4 class="crypto-h">别人能不能偷看</h4>' +
+      '<p class="crypto-p">看不到。信在离开你之前就已经加密成一段谁也读不懂的文字，它靠微信/QQ 转发，不经过任何服务器。要解开它，必须同时有「圣诞夜才公布的留言私钥」和「只存在收信人设备上的信箱钥匙」—— 缺一个都不行，站长自己也不例外。</p>' +
+      '<h4 class="crypto-h">你可能想问</h4>' +
+      '<p class="crypto-p">· 换了浏览器信箱就空了？对，数据只在本机，用备份文本搬。<br>· 忘掉钥匙怎么办？找不回，这是没有密码可爆的代价。<br>· 网页会不会偷偷上传？F12 打开 Network 面板，只有几个静态文件。</p>' +
+      '</div>' +
+      '<div class="card-foot" style="margin-top:16px">' +
+      '  <a class="btn btn-sm" href="privacy.html" target="_blank" rel="noopener">完整隐私说明</a>' +
+      '</div>',
+      { title: '隐私', autofocus: false }
     );
   }
 
@@ -1519,7 +1562,7 @@
       '<div class="sender-line" style="margin-bottom:16px">' +
       '  ' + avatarHTML(db.owner.name, 'ava-lg') +
       '  <div><div class="nm">' + esc(db.owner.name) + '</div>' +
-      '  <div class="sub">信箱指纹 ' + esc(fmtFp(db.owner.fp)) + '</div></div>' +
+      '  <div class="sub">' + db.letters.length + ' 封信</div></div>' +
       '</div>' +
       '<div class="kv"><span>信件</span><span>' + db.letters.length + ' 封</span></div>' +
       '<div class="kv"><span>创建于</span><span>' + esc(fmtDate(db.owner.createdAt)) + '</span></div>' +
@@ -1643,6 +1686,7 @@
         break;
       case 'open-me': openMe(); break;
       case 'show-crypto': showCrypto(); break;
+      case 'show-privacy': showPrivacy(); break;
       case 'close-modal': closeModal(); break;
       case 'backdrop':
         if (node.classList.contains('modal-backdrop')) closeModal();
@@ -1660,7 +1704,7 @@
         closeModal();
         if (db.owner) { db.owner.keyAck = true; saveDB(); }
         refreshAll();
-        toast('信箱已就绪，把分享码发给好友吧', 'ok');
+        toast('信箱已就绪，把海报发给好友吧', 'ok');
         break;
       case 'reset-owner': resetOwner(); break;
       default: break;
