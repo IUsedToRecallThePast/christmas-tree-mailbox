@@ -417,50 +417,6 @@
       .then(fromUtf8);
   }
 
-  /* ---------------------------- 微信身份验签 ---------------------------- */
-
-  function canonicalIdentity(id) {
-    return ['cmb-wx-v1', id.openid, id.nickname, id.avatar, id.ts, id.nonce].join('|');
-  }
-
-  function parseIdentityKey(v) {
-    if (!v) return null;
-    if (typeof v === 'object' && v.x && v.y) return { kty: 'EC', crv: 'P-256', x: v.x, y: v.y };
-    var s = String(v).trim();
-    var i = s.indexOf('CMB2-WXID.');
-    if (i < 0) return null;
-    var tok = s.slice(i + 10).match(/^[A-Za-z0-9_-]+/);
-    if (!tok) return null;
-    try {
-      var j = JSON.parse(fromUtf8(b64uToBytes(tok[0])));
-      return j && j.x && j.y ? { kty: 'EC', crv: 'P-256', x: j.x, y: j.y } : null;
-    } catch (e) {
-      return null;
-    }
-  }
-
-  /** 用服务器公钥离线验证「这份微信身份确实是授权接口签发的」 */
-  function verifyIdentity(pubJwk, id) {
-    needSubtle();
-    if (!pubJwk || !id || !id.sig || !id.openid) return Promise.resolve(false);
-    return SUBTLE.importKey(
-      'jwk',
-      { kty: 'EC', crv: 'P-256', x: pubJwk.x, y: pubJwk.y },
-      { name: 'ECDSA', namedCurve: 'P-256' },
-      true,
-      ['verify']
-    )
-      .then(function (key) {
-        return SUBTLE.verify(
-          { name: 'ECDSA', hash: 'SHA-256' },
-          key,
-          b64uToBytes(id.sig),
-          utf8(canonicalIdentity(id))
-        );
-      })
-      .then(function (ok) { return !!ok; })
-      .catch(function () { return false; });
-  }
 
   /* ---------------------------- 编码：分享码 / 信件 ---------------------------- */
 
@@ -618,9 +574,6 @@
     eciesDecrypt: eciesDecrypt,
     dualEncrypt: dualEncrypt,
     dualDecrypt: dualDecrypt,
-    canonicalIdentity: canonicalIdentity,
-    parseIdentityKey: parseIdentityKey,
-    verifyIdentity: verifyIdentity,
     generateSignKeyPair: generateSignKeyPair,
     importSignPrivateJwk: importSignPrivateJwk,
     sign: sign,

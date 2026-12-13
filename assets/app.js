@@ -1,20 +1,18 @@
 /* ==========================================================================
    圣诞树信箱 · 应用逻辑
    --------------------------------------------------------------------------
-   · 登录：微信网页授权（服务端 /api/wechat 换 openid 并签名身份）
+   · 不需要登录：进来直接选「布置圣诞树 / 写信 / 钥匙卡登录」
    · 信箱密钥（密钥2）：程序生成的高强度 P-256 密钥，以「钥匙卡」交给用户
    · 留言正文：用公钥1 + 公钥2 双密钥上锁，缺任何一把都解不开
-   · 信件：一段可复制的文本，人工通过微信转发
+   · 信件：一段可复制的文本，人工转发给收信人
    ========================================================================== */
 (function () {
   'use strict';
 
   var C = window.CMB_CONFIG || {};
   var K = window.CMB_Crypto;
-  var WX = C.wechat || {};
 
   var STORE_KEY = 'cmb.mailbox.v2';
-  var WX_STATE_KEY = 'cmb.wx.state';
   var MAX_MSG = Number(C.maxMessageLength) || 800;
 
   var SLOTS = [
@@ -104,14 +102,10 @@
     return true;
   }
 
-  /* 头像：微信头像 URL 直接显示；加载失败就退回昵称首字 */
-  function avatarHTML(src, name, cls) {
+  /* 头像：用昵称首字生成一个圆形徽章（不加载任何外部图片） */
+  function avatarHTML(name, cls) {
     var initial = String(name || '?').trim().slice(0, 1) || '?';
-    var img = src && /^https?:\/\//i.test(src)
-      ? '<img src="' + esc(src) + '" alt="" referrerpolicy="no-referrer" loading="lazy" ' +
-        'onerror="this.remove()">'
-      : '';
-    return '<span class="ava ' + (cls || '') + '"><b>' + esc(initial) + '</b>' + img + '</span>';
+    return '<span class="ava ' + (cls || '') + '"><b>' + esc(initial) + '</b></span>';
   }
 
   /* ------------------------------ 本地存储 ------------------------------ */
@@ -171,7 +165,6 @@
     key1FromUrl: false,
     pub1: null,
     priv2: null,
-    wxPub: null,
     meta: {},
     plain: {},
     gate: { nick: '' },
@@ -183,7 +176,6 @@
     tickTimer: null,
     busy: false,
     pendingShare: '',
-    authError: '',
   };
 
   /* ------------------------------ 时间 ------------------------------ */
@@ -313,11 +305,6 @@
 
   /* ------------------------------ 解密缓存 ------------------------------ */
 
-  function verifyWx(id) {
-    if (!id || !rt.wxPub) return Promise.resolve(false);
-    return K.verifyIdentity(rt.wxPub, id);
-  }
-
   function refreshMeta() {
     if (!rt.priv2) return Promise.resolve();
     var jobs = db.letters.map(function (l) {
@@ -326,22 +313,16 @@
       return K.eciesDecrypt(rt.priv2, l.bundle.account, K.aadAccount(l.bundle.tree, l.id))
         .then(function (txt) {
           var acc = JSON.parse(txt);
-          return verifyWx(acc.wx).then(function (wxOk) {
-            rt.meta[l.id] = {
-              ok: true,
-              nick: acc.nickname || '微信好友',
-              wechatId: acc.wechatId || '',
-              avatar: acc.avatar || '',
-              wx: acc.wx || null,
-              wxOk: wxOk,
-              ts: acc.ts || l.bundle.sentAt,
-            };
-          });
+          rt.meta[l.id] = {
+            ok: true,
+            nick: acc.nickname || '好友',
+            contact: acc.contact || '',
+            ts: acc.ts || l.bundle.sentAt,
+          };
         })
         .catch(function () {
           rt.meta[l.id] = {
-            ok: false, fatal: true, nick: '未知发件人', avatar: '', wechatId: '',
-            wx: null, wxOk: false, err: '无法解密发件人信息',
+            ok: false, fatal: true, nick: '未知发件人', contact: '', err: '无法解密发件人信息',
           };
         });
     }).filter(Boolean);
@@ -489,93 +470,12 @@
     if (chip) {
       chip.hidden = !db.identity;
       if (db.identity) {
-        $('#userChipAvatar').innerHTML = avatarHTML(db.identity.avatar, db.identity.displayName, 'ava-xs');
+        $('#userChipAvatar').innerHTML = avatarHTML(db.identity.displayName, 'ava-xs');
         $('#userChipName').textContent = db.identity.displayName || '我的';
       }
     }
     var brand = $('#brandName');
     if (brand && C.siteName) brand.textContent = C.siteName;
-  }
-
-  /* ------------------------------ 微信登录 ------------------------------ */
-
-  function wxConfigured() {
-    return !!(WX.enabled !== false && WX.appId);
-  }
-
-  function wxMode() {
-    if (WX.mode && WX.mode !== 'auto') return WX.mode;
-    return /MicroMessenger/i.test(navigator.userAgent) ? 'mp' : 'qr';
-  }
-
-  function startWechatLogin() {
-    if (!wxConfigured()) { toast('还没有配置微信 AppID', 'err'); return; }
-    var state = K.uid();
-    try { sessionStorage.setItem(WX_STATE_KEY, state); } catch (e) { /* ignore */ }
-    var mode = wxMode();
-    var base = mode === 'mp'
-      ? 'https://open.weixin.qq.com/connect/oauth2/authorize'
-      : 'https://open.weixin.qq.com/connect/qrconnect';
-    var scope = mode === 'mp' ? 'snsapi_userinfo' : 'snsapi_login';
-    var redirect = location.origin + location.pathname;
-    var url = base +
-      '?appid=' + encodeURIComponent(WX.appId) +
-      '&redirect_uri=' + encodeURIComponent(redirect) +
-      '&response_type=code&scope=' + scope +
-      '&state=' + encodeURIComponent(state) +
-      '#wechat_redirect';
-    location.href = url;
-  }
-
-  function cleanUrl() {
-    try {
-      history.replaceState(null, '', location.pathname + (location.hash || ''));
-    } catch (e) {
-      /* ignore */
-    }
-  }
-
-  function handleWechatCallback() {
-    var q = new URLSearchParams(location.search);
-    var code = q.get('code');
-    if (!code) return Promise.resolve(false);
-
-    var state = q.get('state');
-    var expect = '';
-    try { expect = sessionStorage.getItem(WX_STATE_KEY) || ''; } catch (e) { expect = ''; }
-    cleanUrl();
-
-    if (expect && state !== expect) {
-      rt.authError = '授权状态校验失败（state 不匹配），请重新登录。';
-      return Promise.resolve(true);
-    }
-    try { sessionStorage.removeItem(WX_STATE_KEY); } catch (e) { /* ignore */ }
-
-    var endpoint = WX.authEndpoint || '/api/wechat';
-    return fetch(endpoint + '?code=' + encodeURIComponent(code), { credentials: 'omit' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        if (!d || !d.ok) {
-          throw new Error((d && d.message) || '微信授权失败');
-        }
-        return verifyWx(d).then(function (ok) {
-          db.identity = {
-            displayName: d.nickname || '微信好友',
-            avatar: d.avatar || '',
-            wx: { v: 1, openid: d.openid, nickname: d.nickname, avatar: d.avatar, ts: d.ts, nonce: d.nonce, sig: d.sig },
-            local: false,
-            verified: ok,
-            ts: Date.now(),
-          };
-          saveDB();
-          if (!ok) toast('身份签名校验失败：服务器公钥可能不匹配', 'err');
-          return true;
-        });
-      })
-      .catch(function (e) {
-        rt.authError = (e && e.message) || '微信授权失败';
-        return true;
-      });
   }
 
   /* ------------------------------ 门槛页 ------------------------------ */
@@ -600,19 +500,10 @@
 
   /** 没有登录墙：进来直接选「布置圣诞树 / 写信 / 钥匙卡登录」 */
   function gateStart() {
-    var configured = wxConfigured();
     var who = db.identity && db.identity.displayName ? db.identity.displayName : '';
     var greet = who && who !== '好友'
       ? who + '，今天想做点什么？'
       : '一棵只属于你们的圣诞树。写下的信会被两把钥匙锁住，圣诞夜才能打开。';
-
-    var wxRow = '';
-    if (rt.authError) {
-      wxRow = '<div class="note note-warn" style="margin-top:14px"><span>⚠️</span><span>' + esc(rt.authError) + '</span></div>';
-    } else if (configured) {
-      wxRow = '<p class="gate-hint" style="margin-top:16px">' +
-        '<button type="button" class="linkbtn" data-act="wx-login">用微信填入昵称和头像（可选）</button></p>';
-    }
 
     return '' +
       '<div class="gate-card">' +
@@ -635,7 +526,6 @@
       '    <div class="gate-or">或者</div>' +
       '    <button type="button" class="btn btn-ghost btn-block" data-act="goto-key-login">🗝️ 用钥匙卡登录</button>' +
       '    <p class="gate-hint">创建过信箱？钥匙卡就是你的账号，粘贴即可进入。</p>' +
-      wxRow +
       '  </div>' +
       '  <p class="gate-foot">不用注册。账户、密钥、信件全部保存在本机浏览器，不会上传到任何地方。</p>' +
       '</div>';
@@ -646,10 +536,7 @@
     if (db.identity) return;
     db.identity = {
       displayName: name || '好友',
-      avatar: '',
-      wx: null,
       local: true,
-      verified: false,
       ts: Date.now(),
     };
     saveDB();
@@ -660,7 +547,7 @@
       '<div class="gate-card">' +
       '  <div class="gate-art">🗝️</div>' +
       '  <h2 class="gate-title">用钥匙卡登录</h2>' +
-      '  <p class="gate-sub">粘贴创建信箱时保存的钥匙卡（<code>CMB2-K2.</code> 开头）。<br>钥匙卡就是你的账号 —— 不用微信，也不用口令。</p>' +
+      '  <p class="gate-sub">粘贴创建信箱时保存的钥匙卡（<code>CMB2-K2.</code> 开头）。<br>钥匙卡就是你的账号 —— 不需要登录，也没有口令。</p>' +
       '  <div class="gate-body">' +
       '    <div class="field">' +
       '      <div class="field-label"><span>钥匙卡</span><span class="opt">只在本机校验</span></div>' +
@@ -676,7 +563,9 @@
   }
 
   function gateSetup() {
-    var def = (db.identity ? db.identity.displayName : '') + '的信箱';
+    var def = (db.identity && db.identity.displayName && db.identity.displayName !== '好友'
+      ? db.identity.displayName
+      : '我') + '的信箱';
     return '' +
       '<div class="gate-card">' +
       '  <div class="gate-art">🌲</div>' +
@@ -685,7 +574,7 @@
       '  <div class="gate-body">' +
       '    <div class="field">' +
       '      <div class="field-label"><span>信箱名称</span><span class="opt">本机显示用</span></div>' +
-      '      <input class="input" id="setupName" maxlength="20" value="' + esc(rt.gate.nick || def) + '">' +
+      '      <input class="input" id="setupName" maxlength="20" value="' + esc(def) + '">' +
       '    </div>' +
       '    <button type="button" class="btn btn-gold btn-block" data-act="do-setup">生成我的信箱钥匙</button>' +
       '    <div class="status" id="setupStatus"></div>' +
@@ -806,7 +695,7 @@
 
     layer.innerHTML = shown.map(function (l, i) {
       var pos = SLOTS[i];
-      var m = rt.meta[l.id] || { avatar: '', nick: '好友', wxOk: false };
+      var m = rt.meta[l.id] || { nick: '好友' };
       var opened = rt.key1 && rt.plain[l.id] && rt.plain[l.id].ok;
       return '' +
         '<button type="button" class="ornament ' + (opened ? 'is-open' : 'is-sealed') + '"' +
@@ -815,7 +704,7 @@
         ' title="' + esc(m.nick) + ' 的信">' +
         '  <span class="ornament-thread"></span>' +
         '  <span class="ornament-body">' +
-        '    <span class="ornament-photo">' + avatarHTML(m.avatar, m.nick, 'ava-fill') + '</span>' +
+        '    <span class="ornament-photo">' + avatarHTML(m.nick, 'ava-fill') + '</span>' +
         '    <span class="ornament-badge">' + (opened ? '✉️' : '🔒') + '</span>' +
         '  </span>' +
         '</button>';
@@ -853,12 +742,6 @@
 
   function ownerPanelHTML() {
     return ownerShareCard() + ownerReceiveCard() + ownerListCard() + ownerAccountCard();
-  }
-
-  function wxBadge(ok) {
-    return ok
-      ? '<span class="badge badge-verified">✓ 微信认证</span>'
-      : '<span class="badge badge-unverified">未认证</span>';
   }
 
   function ownerShareCard() {
@@ -913,7 +796,7 @@
       body = '<div class="empty"><span class="big">🎄</span>树上还空着。<br>把上面的分享码发给好友，第一封信就会挂在这里。</div>';
     } else {
       body = '<ul class="letter-list">' + items.map(function (l) {
-        var m = rt.meta[l.id] || { avatar: '', nick: '好友', wechatId: '', wxOk: false };
+        var m = rt.meta[l.id] || { nick: '好友', contact: '' };
         var p = rt.plain[l.id];
         var opened = p && p.ok;
         var bad = m.ok === false;
@@ -923,10 +806,10 @@
         return '' +
           '<li class="letter-item">' +
           '  <button type="button" class="letter-row" data-act="open-letter" data-id="' + esc(l.id) + '">' +
-          '    ' + avatarHTML(m.avatar, m.nick, 'ava-md') +
+          '    ' + avatarHTML(m.nick, 'ava-md') +
           '    <span class="letter-main">' +
-          '      <span class="letter-name">' + esc(m.nick) + (m.wxOk ? ' <i class="tick" title="微信认证">✓</i>' : ' <em class="mini-tag">未认证</em>') + '</span>' +
-          '      <span class="letter-meta">' + esc(fmtDate(l.receivedAt)) + (m.wechatId ? ' · 微信 ' + esc(m.wechatId) : '') + '</span>' +
+          '      <span class="letter-name">' + esc(m.nick) + '</span>' +
+          '      <span class="letter-meta">' + esc(fmtDate(l.receivedAt)) + (m.contact ? ' · ' + esc(m.contact) : '') + '</span>' +
           '    </span>' +
           '    ' + badge +
           '  </button>' +
@@ -1006,16 +889,15 @@
       '      <div class="status" id="shareStatus"></div>' +
       '    </div>' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>署名</span><span class="opt">会随微信身份一起加密给收信人</span></div>' +
+      '      <div class="field-label"><span>署名</span><span class="opt">加密后只有收信人能看</span></div>' +
       '      <div style="display:flex;gap:10px;align-items:center">' +
-      '        ' + avatarHTML(db.identity ? db.identity.avatar : '', nick, 'ava-lg') +
+      '        ' + avatarHTML(nick || '?', 'ava-lg') +
       '        <input class="input" id="nickInput2" maxlength="16" placeholder="你的昵称" value="' + esc(nick) + '">' +
       '      </div>' +
-      '      <div class="status" id="identityStatus">' + identityHint() + '</div>' +
       '    </div>' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>微信号</span><span class="opt">选填，方便 TA 找到你</span></div>' +
-      '      <input class="input" id="wechatInput" maxlength="32" placeholder="例如：xiaoxue_2026" autocomplete="off">' +
+      '      <div class="field-label"><span>联系方式</span><span class="opt">选填，方便 TA 找到你</span></div>' +
+      '      <input class="input" id="contactInput" maxlength="32" placeholder="微信号 / 手机号，选填" autocomplete="off">' +
       '    </div>' +
       '    <div class="field">' +
       '      <div class="field-label"><span>留言正文</span><span class="counter" id="msgCounter">0 / ' + MAX_MSG + '</span></div>' +
@@ -1025,17 +907,6 @@
       '    <div class="status" id="sealStatus"></div>' +
       '  </div>' +
       '</article>';
-  }
-
-  function identityHint() {
-    if (!db.identity) return '';
-    if (db.identity.wx && db.identity.verified) {
-      return '✓ 微信身份已验证，收信人能看到你的微信昵称和头像';
-    }
-    if (db.identity.wx && !db.identity.verified) {
-      return '⚠️ 微信身份签名校验失败，收信人那边会显示「未认证」';
-    }
-    return '本地测试身份，收信人那边会显示「未认证」';
   }
 
   function friendResultCard() {
@@ -1066,15 +937,14 @@
     return '' +
       '<article class="card">' +
       '  <div class="card-head">' +
-      '    ' + avatarHTML(id.avatar, id.displayName, 'ava-lg') +
+      '    ' + avatarHTML(id.displayName, 'ava-lg') +
       '    <div class="card-title-wrap">' +
-      '      <h2 class="card-title">' + esc(id.displayName || '我的身份') + ' ' + wxBadge(!!id.verified) + '</h2>' +
+      '      <h2 class="card-title">' + esc(id.displayName || '我的身份') + '</h2>' +
       '      <p class="card-desc">这是收信人看到的样子。</p>' +
       '    </div>' +
       '  </div>' +
       '  <div class="card-body">' +
-      '    <div class="kv"><span>微信昵称</span><span>' + esc(id.wx ? id.wx.nickname : '—') + '</span></div>' +
-      '    <div class="kv"><span>openid</span><span class="mono">' + esc(id.wx ? shortId(id.wx.openid) : '—') + '</span></div>' +
+      '    <div class="kv"><span>署名</span><span>' + esc(id.displayName || '—') + '</span></div>' +
       '    <div class="card-foot" style="margin-top:12px">' +
       '      <button type="button" class="btn btn-sm" data-act="edit-nick">改显示昵称</button>' +
       '      <button type="button" class="btn btn-sm" data-act="show-crypto">加密原理</button>' +
@@ -1084,28 +954,7 @@
       '</article>';
   }
 
-  function shortId(id) {
-    var s = String(id || '');
-    return s.length > 12 ? s.slice(0, 6) + '…' + s.slice(-4) : s;
-  }
-
-  /* ------------------------------ 交互：登录 / 角色 ------------------------------ */
-
-  function localLogin() {
-    var nick = String((($('#nickInput') || {}).value) || rt.gate.nick || WX.fallbackNickname || '').trim();
-    if (!nick) { toast('先写个昵称吧', 'err'); return; }
-    db.identity = {
-      displayName: nick.slice(0, 16),
-      avatar: '',
-      wx: null,
-      local: true,
-      verified: false,
-      ts: Date.now(),
-    };
-    saveDB();
-    rt.authError = '';
-    render();
-  }
+  /* ------------------------------ 交互：角色 ------------------------------ */
 
   function pickRole(role) {
     db.role = role;
@@ -1113,7 +962,7 @@
     render();
   }
 
-  /** 用钥匙卡登录：钥匙卡就是账号，不需要微信，也没有口令 */
+  /** 用钥匙卡登录：钥匙卡就是账号，不需要登录，也没有口令 */
   function doKeyLogin() {
     var val = String((($('#keyLoginInput') || {}).value) || '').trim();
     var st = $('#keyLoginStatus');
@@ -1148,10 +997,7 @@
         };
         db.identity = {
           displayName: same && db.identity ? db.identity.displayName : nick,
-          avatar: same && db.identity ? db.identity.avatar : '',
-          wx: same && db.identity ? db.identity.wx : null,
           local: true,
-          verified: false,
           ts: Date.now(),
         };
         db.role = 'owner';
@@ -1209,16 +1055,12 @@
           if (!db.identity || db.identity.displayName === '好友') {
             db.identity = {
               displayName: name,
-              avatar: '',
-              wx: null,
               local: true,
-              verified: false,
               ts: Date.now(),
             };
           }
           db.role = 'owner';
           rt.priv2 = priv;
-          rt.gate.nick = '';
           saveDB();
           rt.busy = false;
           render();
@@ -1364,8 +1206,7 @@
           var st = $('#receiveStatus');
           if (st) {
             st.className = 'status ok';
-            st.textContent = '✓ 检验通过，已经挂上圣诞树' +
-              ((rt.meta[letter.id] && rt.meta[letter.id].wxOk) ? ' · 微信身份已验证' : '');
+            st.textContent = '✓ 检验通过，已经挂上圣诞树';
           }
           toast('信挂上树了 · 来自 ' + ((rt.meta[letter.id] && rt.meta[letter.id].nick) || '好友'), 'ok');
         });
@@ -1453,7 +1294,7 @@
     var status = $('#sealStatus');
     var text = String((($('#msgInput') || {}).value) || '');
     var nick = String((($('#nickInput2') || {}).value) || '').trim();
-    var wechat = String((($('#wechatInput') || {}).value) || '').trim();
+    var contact = String((($('#contactInput') || {}).value) || '').trim();
 
     if (!rt.share) { toast('先填一个有效的分享码', 'err'); return; }
     if (!rt.pub1) { toast('这个网页还没有配置公钥1，暂时无法写信', 'err'); return; }
@@ -1470,9 +1311,7 @@
     var share = rt.share;
     var account = {
       nickname: nick,
-      wechatId: wechat,
-      avatar: db.identity ? db.identity.avatar : '',
-      wx: db.identity ? db.identity.wx : null,
+      contact: contact,
       ts: Date.now(),
     };
     var bundle;
@@ -1507,7 +1346,7 @@
         var body = K.encodeLetter(bundle);
         rt.sealedText = '🎄 圣诞树信箱 · 一封时光信\n' + body + '\n（把上面整段文字转发给收信人，TA 在圣诞夜打开）';
         rt.busy = false;
-        if (db.identity && !db.identity.wx) {
+        if (db.identity) {
           db.identity.displayName = nick;
           saveDB();
         }
@@ -1621,19 +1460,18 @@
   function openLetter(id) {
     var letter = db.letters.filter(function (l) { return l.id === id; })[0];
     if (!letter) return;
-    var m = rt.meta[id] || { avatar: '', nick: '好友', wechatId: '', wx: null, wxOk: false };
+    var m = rt.meta[id] || { nick: '好友', contact: '' };
     var p = rt.plain[id];
     var opened = p && p.ok;
     var b = letter.bundle;
 
     var sender =
       '<div class="sender-line">' +
-      '  ' + avatarHTML(m.avatar, m.nick, 'ava-lg') +
+      '  ' + avatarHTML(m.nick, 'ava-lg') +
       '  <div style="min-width:0">' +
-      '    <div class="nm">' + esc(m.nick) + ' ' + wxBadge(m.wxOk) + '</div>' +
+      '    <div class="nm">' + esc(m.nick) + '</div>' +
       '    <div class="sub">' +
-      (m.wx ? '微信昵称 ' + esc(m.wx.nickname || '—') + ' · ' : '') +
-      (m.wechatId ? '微信 ' + esc(m.wechatId) + ' · ' : '') +
+      (m.contact ? esc(m.contact) + ' · ' : '') +
       esc(fmtDate(b.sentAt)) +
       '    </div>' +
       '  </div>' +
@@ -1681,7 +1519,7 @@
       '<div class="card-foot" style="margin-top:14px">' +
       '  <button type="button" class="btn btn-gold btn-block" data-act="copy-letter">复制全文</button>' +
       '</div>' +
-      '<p style="margin:14px 0 0;font-size:12px;color:var(--dim);line-height:1.8;text-align:center">复制后直接粘贴到微信发给收信人即可。<br>文字很长是正常的，里面全是密文。</p>',
+      '<p style="margin:14px 0 0;font-size:12px;color:var(--dim);line-height:1.8;text-align:center">复制后直接粘贴到聊天窗口发给收信人即可。<br>文字很长是正常的，里面全是密文。</p>',
       { title: '信已封好', autofocus: false }
     );
   }
@@ -1692,7 +1530,7 @@
       '<ol style="margin:0;padding-left:20px;font-size:13px;line-height:2;color:var(--muted)">' +
       '<li>点「复制分享链接」，链接里已经带上分享码；</li>' +
       '<li>把链接或分享码直接发给好友；</li>' +
-      '<li>好友打开链接、微信授权、写下留言，得到一段「时光信」文本；</li>' +
+      '<li>好友打开链接、写下留言，得到一段「时光信」文本；</li>' +
       '<li>好友把那一段文本转发给你；</li>' +
       '<li>你粘贴到「收信」，信就挂上树了。</li>' +
       '</ol>',
@@ -1702,14 +1540,13 @@
 
   function showCrypto() {
     openModal(
-      '<div class="note" style="margin-bottom:16px"><span>🧩</span><span>所有加解密都在你的浏览器里完成。服务器只在登录时换一次 openid，从来看不到信件内容。</span></div>' +
+      '<div class="note" style="margin-bottom:16px"><span>🧩</span><span>所有加解密都在你的浏览器里完成，没有服务器参与 —— 这个网页本身就是静态文件。</span></div>' +
       '<div style="font-size:13px;line-height:1.95;color:var(--ink-soft)">' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">1 · 微信登录</b><br>浏览器把 <code>code</code> 交给 <code>/api/wechat</code>，服务端用 AppSecret 换 openid、昵称、头像，再用服务器私钥签个名。AppSecret 永远不下发。</span></p>' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">2 · 好友验证</b><br>那份签名可以用网页里的公钥离线验证 —— 所以收信人看到「✓ 微信认证」，就说明这个昵称和头像确实来自微信授权，而不是寄信人自己编的。</p>' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">3 · 信箱钥匙（密钥2）</b><br>程序生成一把 256 位 P-256 私钥，以「钥匙卡」交给你。没有口令，也就没有可被爆破的密码；代价是丢了找不回。</p>' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">4 · 留言密钥（密钥1）</b><br>公钥1 写在网页里，只能上锁；私钥1 平时是占位符，圣诞夜才公布。</p>' +
-      '<p style="margin:0 0 10px"><b style="color:var(--gold)">5 · 双密钥上锁</b><br>正文同时用公钥1 和公钥2 做 ECDH，两段共享密钥拼起来才推导出 AES 密钥。<b>少任何一把私钥都解不开</b> —— 所以即使圣诞夜公开了私钥1，别人也读不到你的信。</p>' +
-      '<p style="margin:0"><b style="color:var(--gold)">6 · 署名</b><br>昵称/头像用公钥2 加密（只有你能解），整封信再用寄信设备的临时密钥签名，防止途中被改。</p>' +
+      '<p style="margin:0 0 10px"><b style="color:var(--gold)">1 · 信箱钥匙（密钥2）</b><br>程序生成一把 256 位 P-256 私钥，以「钥匙卡」交给你。没有口令，也就没有可被爆破的密码；代价是丢了找不回。这把钥匙同时就是你的「账号」，换设备粘贴它就能进。</p>' +
+      '<p style="margin:0 0 10px"><b style="color:var(--gold)">2 · 留言密钥（密钥1）</b><br>公钥1 写在网页里，只能上锁；私钥1 平时是占位符，圣诞夜才公布。</p>' +
+      '<p style="margin:0 0 10px"><b style="color:var(--gold)">3 · 双密钥上锁</b><br>正文同时用公钥1 和公钥2 做 ECDH，两段共享密钥拼起来才推导出 AES 密钥。<b>少任何一把私钥都解不开</b> —— 所以即使圣诞夜公开了私钥1，别人也读不到你的信。</p>' +
+      '<p style="margin:0 0 10px"><b style="color:var(--gold)">4 · 署名</b><br>署名和联系方式用公钥2 加密（只有收信人能解），整封信再用寄信设备的临时密钥签名，防止途中被改。</p>' +
+      '<p style="margin:0"><b style="color:var(--gold)">5 · 转交</b><br>信件是一段密文，通过你常用的聊天工具转发，服务器全程不参与。</p>' +
       '</div>' +
       '<div class="note note-warn" style="margin-top:16px"><span>⚠️</span><span>要诚实地说：<b>「不到圣诞读不了」靠的是私钥1 还没公布</b>，而不是数学上的时间锁。真正的定时公开需要可信时间服务器。</span></div>',
       { title: '这把锁是怎么工作的', autofocus: false }
@@ -1720,8 +1557,8 @@
     var id = db.identity || {};
     var html = '' +
       '<div class="sender-line" style="margin-bottom:16px">' +
-      '  ' + avatarHTML(id.avatar, id.displayName, 'ava-lg') +
-      '  <div><div class="nm">' + esc(id.displayName || '我') + ' ' + wxBadge(!!id.verified) + '</div>' +
+      '  ' + avatarHTML(id.displayName, 'ava-lg') +
+      '  <div><div class="nm">' + esc(id.displayName || '我') + '</div>' +
       '  <div class="sub">' + (db.role === 'owner' ? '收信人 · 树主' : '寄信人') + '</div></div>' +
       '</div>' +
       (db.role === 'owner'
@@ -1744,13 +1581,13 @@
   function editNick() {
     openPrompt({
       title: '显示昵称',
-      label: '好友看到的名字（微信昵称会作为认证信息一起发出）',
+      label: '好友看到的名字',
       value: db.identity ? db.identity.displayName : '',
       okText: '保存',
     }).then(function (v) {
       var name = String(v || '').trim().slice(0, 16);
       if (!name) return;
-      if (!db.identity) db.identity = { wx: null, avatar: '', verified: false, local: true };
+      if (!db.identity) db.identity = { displayName: name, local: true, ts: Date.now() };
       db.identity.displayName = name;
       if (db.role === 'owner' && db.owner) {
         db.owner.shareCode = K.encodeShareCode(db.owner.pub, name);
@@ -1843,7 +1680,6 @@
       rt.share = null;
       rt.sealedText = '';
       saveDB();
-      rt.gate = { nick: '' };
       render();
       toast('已经清空');
     });
@@ -1853,8 +1689,6 @@
 
   function onAction(act, node) {
     switch (act) {
-      case 'wx-login': startWechatLogin(); break;
-      case 'local-login': localLogin(); break;
       case 'goto-key-login': renderGate('key-login'); break;
       case 'back-start': renderGate('start'); break;
       case 'do-key-login': doKeyLogin(); break;
@@ -1939,7 +1773,6 @@
         clearTimeout(rt.shareTimer);
         rt.shareTimer = setTimeout(readShareInput, 220);
       }
-      if (t.id === 'nickInput') rt.gate.nick = t.value;
     });
 
     document.addEventListener('keydown', function (ev) {
@@ -1947,7 +1780,6 @@
       if (ev.key === 'Enter' && !ev.shiftKey) {
         var t = ev.target;
         if (!t || t.tagName !== 'INPUT') return;
-        if (t.id === 'nickInput') { ev.preventDefault(); localLogin(); }
         if (t.id === 'shareInput' || t.id === 'nickInput2') { ev.preventDefault(); readShareInput(); }
       }
     });
@@ -1991,7 +1823,6 @@
     bindEvents();
 
     db = loadDB();
-    rt.wxPub = K.parseIdentityKey(WX.identityPublicKey);
     rt.priv2 = db.owner && db.owner.priv ? db.owner.priv : null;
 
     var p = urlParams();
@@ -1999,13 +1830,7 @@
     if (p.get('s')) rt.pendingShare = p.get('s');
 
     resolveKey1()
-      .then(function () { return handleWechatCallback(); })
       .then(function () {
-        if (!db.identity) {
-          render();
-          startTicker();
-          return;
-        }
         return refreshAll().then(function () {
           render();
           startTicker();

@@ -22,8 +22,8 @@ window.CMB_CONFIG = {
 
   /* ------------------------------------------------------------------
      私钥 1 —— 用来解开「留言正文」（阅读密钥）
-     · 平时必须是占位符：页面会显示倒计时，任何人（包括你）都打不开正文。
-     · 圣诞节当天，把 _secret_keys/key1-secret.txt 里那串
+     · 平时必须是占位符：页面会显示倒计时，任何人都打不开正文。
+     · 圣诞节当天，把 ../ChristmasTreeMailbox-keys/key1-secret.txt 里那串
        `CMB2-K1.xxxxx` 替换到下面，保存并刷新，全树的信同时打开。
      · 也可以不改这个文件，直接访问 index.html#k1=CMB2-K1.xxxxx
      · ⚠️ 千万不要把私钥写进公开的网页 / 仓库 —— 那就等于提前公开了。
@@ -44,39 +44,5 @@ window.CMB_CONFIG = {
   shareBaseUrl: '',
 
   /* 单条留言最大字数 */
-  maxMessageLength: 800,
-
-  /* ------------------------------------------------------------------
-     微信登录
-     ------------------------------------------------------------------
-     · appId 留空 = 页面进入「未配置」状态，只能用本地测试身份（开发用）。
-     · 真正的微信授权需要两样东西：
-         1) 公众号（网页授权）或开放平台「网站应用」（扫码登录）的 AppID；
-         2) 一个能换 token 的服务端接口 —— 本项目的 api/wechat.js（已写好，
-            部署到 Vercel 即生效），AppSecret 只放在服务端环境变量里。
-     · identityPublicKey 是 api/wechat.js 的签名公钥（跑 tools/gen-sign-key.mjs 生成），
-       浏览器用它离线验证「这个昵称/头像确实来自微信授权」，好友验证就靠它。
-     ------------------------------------------------------------------ */
-  wechat: {
-    enabled: true,
-
-    /* 公众号 或 开放平台网站应用的 AppID */
-    appId: '',
-
-    /* auto：微信内用公众号网页授权，桌面浏览器用扫码登录；也可以强制 'mp' / 'qr' */
-    mode: 'auto',
-
-    /* 换取身份的服务端接口（Vercel 部署后就是 /api/wechat） */
-    authEndpoint: '/api/wechat',
-
-    /* 身份签名公钥（CMB2-WXID. 开头） */
-    identityPublicKey:
-      'CMB2-WXID.eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6InpicHNiZUVQbG94SThVSkFieGE3MHRiZDBUa0oyQk1raGZvRzR0MUFybkUiLCJ5IjoiX0MzT0xlajVGdFdoQ1FsRFpGUTZkNzRWamh5dDBjeEVuRnRmdVYzc1FQdyJ9',
-
-    /* 没配置 AppID 时，是否允许「本地测试身份」进入（上线前改成 false） */
-    allowLocalFallback: true,
-
-    /* 本地测试身份默认昵称 */
-    fallbackNickname: '小雪',
-  },
+  maxMessageLength: 600,
 };
