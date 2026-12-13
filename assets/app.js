@@ -1806,7 +1806,64 @@
 
   /* ------------------------------ 启动 ------------------------------ */
 
+  /* ------------------------------ 背景音乐 ------------------------------ */
+
+  var MUSIC_KEY = 'cmb.music';
+
+  function initMusic() {
+    var btn = $('#musicBtn');
+    var M = window.CMB_Music;
+    if (!btn) return;
+    if (!M || !M.supported()) { btn.hidden = true; return; }
+
+    var want = 'on';
+    try {
+      var saved = localStorage.getItem(MUSIC_KEY);
+      if (saved === 'off' || saved === 'on') want = saved;
+    } catch (e) { /* ignore */ }
+
+    function paint(on) {
+      btn.classList.toggle('is-on', !!on);
+      btn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      btn.title = on ? '关掉音乐' : '播放背景音乐';
+    }
+
+    function startMusic() {
+      if (M.start()) paint(true);
+      else paint(false);
+    }
+
+    paint(false);
+
+    /* 浏览器不让自动播放：等第一次点击/按键再起 */
+    var armed = want === 'on';
+    function onFirst() {
+      document.removeEventListener('pointerdown', onFirst, true);
+      document.removeEventListener('keydown', onFirst, true);
+      if (armed) startMusic();
+    }
+    if (armed) {
+      document.addEventListener('pointerdown', onFirst, true);
+      document.addEventListener('keydown', onFirst, true);
+    }
+
+    btn.addEventListener('click', function (ev) {
+      ev.stopPropagation();
+      if (M.isOn()) {
+        M.stop();
+        paint(false);
+        armed = false;
+        try { localStorage.setItem(MUSIC_KEY, 'off'); } catch (e) { /* ignore */ }
+      } else {
+        startMusic();
+        armed = true;
+        try { localStorage.setItem(MUSIC_KEY, 'on'); } catch (e) { /* ignore */ }
+      }
+    });
+  }
+
   function boot() {
+    initMusic();
     if (!storageOK()) {
       setTimeout(function () { toast('浏览器禁用了本地存储，账户和信件将无法保存', 'err'); }, 600);
     }

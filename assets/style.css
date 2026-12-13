@@ -1679,3 +1679,64 @@ details.sect > .sect-body { padding-top: 10px; animation: fadeIn 0.25s ease; }
   white-space: nowrap;
   user-select: none;
 }
+/* ------------------------------- 背景音乐按钮 ------------------------------- */
+
+.music-btn {
+  position: fixed;
+  left: 16px;
+  bottom: 18px;
+  z-index: 80;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 14px 0 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(12, 20, 38, 0.78);
+  backdrop-filter: blur(10px);
+  color: var(--muted);
+  font-size: 12px;
+  cursor: pointer;
+  transition: border-color 0.2s, color 0.2s, background 0.2s, transform 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+.music-btn:hover { border-color: rgba(240, 195, 104, 0.4); color: var(--ink); }
+.music-btn:active { transform: scale(0.96); }
+
+.music-note { font-size: 15px; line-height: 1; opacity: 0.9; }
+
+.music-bars { display: none; align-items: flex-end; gap: 2px; height: 12px; }
+.music-bars i {
+  display: block;
+  width: 2.5px;
+  border-radius: 2px;
+  background: var(--gold);
+  height: 4px;
+}
+
+.music-btn.is-on {
+  color: var(--gold);
+  border-color: rgba(240, 195, 104, 0.45);
+  background: rgba(28, 24, 12, 0.8);
+  box-shadow: 0 0 0 3px rgba(240, 195, 104, 0.08);
+}
+.music-btn.is-on .music-bars { display: inline-flex; }
+.music-btn.is-on .music-bars i {
+  animation: barDance 1.1s ease-in-out infinite;
+}
+.music-btn.is-on .music-bars i:nth-child(2) { animation-delay: 0.18s; }
+.music-btn.is-on .music-bars i:nth-child(3) { animation-delay: 0.36s; }
+
+@keyframes barDance {
+  0%, 100% { height: 3px; opacity: 0.55; }
+  50% { height: 11px; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .music-btn.is-on .music-bars i { animation: none; height: 8px; }
+}
+
+@media (max-width: 420px) {
+  .music-btn { height: 38px; padding: 0 12px 0 10px; bottom: 14px; left: 12px; }
+}
