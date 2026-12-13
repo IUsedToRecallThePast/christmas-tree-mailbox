@@ -124,13 +124,35 @@
   function loadDB() {
     try {
       var raw = localStorage.getItem(STORE_KEY);
-      if (!raw) return blankDB();
+      if (!raw) return migrateOld() || blankDB();
       var d = JSON.parse(raw);
       if (!d || typeof d !== 'object') return blankDB();
       d.letters = Array.isArray(d.letters) ? d.letters : [];
       return d;
     } catch (e) {
       return blankDB();
+    }
+  }
+
+  /** 把旧版（v2，带角色）的数据迁移过来，避免升级后信箱消失 */
+  function migrateOld() {
+    try {
+      var old = localStorage.getItem('cmb.mailbox.v2');
+      if (!old) return null;
+      var o = JSON.parse(old);
+      if (!o || !o.owner || !o.owner.pub) return null;
+      var migrated = {
+        v: 3,
+        createdAt: o.createdAt || Date.now(),
+        mode: 'mailbox',
+        owner: o.owner,
+        friend: o.friend || null,
+        letters: Array.isArray(o.letters) ? o.letters : [],
+      };
+      localStorage.setItem(STORE_KEY, JSON.stringify(migrated));
+      return migrated;
+    } catch (e) {
+      return null;
     }
   }
 
