@@ -863,7 +863,7 @@ main {
   transform: translateX(2px);
 }
 
-/* 头像（微信头像 / 昵称首字兜底） */
+/* 头像（昵称首字圆形徽章） */
 .ava {
   position: relative;
   display: grid;
@@ -1093,21 +1093,6 @@ main {
 }
 .gate-art .ava img { border-radius: 0; }
 
-/* 微信登录按钮 */
-.btn-wx {
-  background: linear-gradient(160deg, #34d98a, #07c160 55%, #06a552);
-  color: #04251a;
-  border-color: rgba(150, 255, 205, 0.4);
-  font-weight: 600;
-  font-size: 14.5px;
-  padding: 13px 18px;
-  box-shadow: 0 12px 28px rgba(7, 193, 96, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.45);
-}
-.btn-wx:hover {
-  background: linear-gradient(160deg, #45e596, #0ad06a 55%, #07b45a);
-  box-shadow: 0 16px 34px rgba(7, 193, 96, 0.36);
-}
-.wx-glyph { display: grid; place-items: center; }
 .gate-hint {
   margin: 10px 0 0;
   font-size: 11.5px;
