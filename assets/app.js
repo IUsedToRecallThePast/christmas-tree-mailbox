@@ -706,14 +706,15 @@
     var panel = $('#panel');
     if (!panel) return;
     var html = '';
-    html += db.owner ? shareCard() : guestCard();
+    if (db.owner) html += receiveCard();
+    else html += guestCard();
     html += writeCard();
     if (db.owner) {
-      html += receiveCard();
       html += listCard();
       html += accountCard();
     }
     panel.innerHTML = html;
+    if (db.owner) paintQR();
     setTimeout(function () {
       if (!rt.share && ($('#shareInput') || {}).value) readShareInput();
       else renderShareStatus();
@@ -735,30 +736,6 @@
       '    <div class="card-foot" style="margin-top:0">' +
       '      <button type="button" class="btn btn-gold btn-sm" data-act="create-mailbox">创建信箱</button>' +
       '      <button type="button" class="btn btn-sm" data-act="goto-import">从文本导入</button>' +
-      '    </div>' +
-      '  </div>' +
-      '</article>';
-  }
-
-  function shareCard() {
-    var code = db.owner ? db.owner.shareCode : '';
-    var fp = db.owner ? db.owner.fp : '';
-    return '' +
-      '<article class="card">' +
-      '  <div class="card-head">' +
-      '    <div class="card-icon">🔑</div>' +
-      '    <div class="card-title-wrap">' +
-      '      <h2 class="card-title">我的分享码</h2>' +
-      '      <p class="card-desc">发给好友，好友就能给你写信。分享码只是公钥，谁拿到都无法偷看内容。</p>' +
-      '    </div>' +
-      '  </div>' +
-      '  <div class="card-body">' +
-      '    <div class="share-code"><span>' + esc(code) + '</span></div>' +
-      '    <div class="fp" style="margin-top:10px"><b>信箱指纹</b> ' + esc(fmtFp(fp)) + '</div>' +
-      '    <div class="card-foot">' +
-      '      <button type="button" class="btn btn-gold btn-sm" data-act="copy-share">复制分享码</button>' +
-      '      <button type="button" class="btn btn-sm" data-act="copy-share-link">复制分享链接</button>' +
-      '      <button type="button" class="btn btn-sm" data-act="share-hint">怎么发给好友？</button>' +
       '    </div>' +
       '  </div>' +
       '</article>';
@@ -800,24 +777,55 @@
   }
 
   function receiveCard() {
+    var link = K.buildShareLink(C.shareBaseUrl || location.href, db.owner.shareCode);
+    var fp = db.owner.fp;
     return '' +
       '<article class="card">' +
       '  <div class="card-head">' +
       '    <div class="card-icon">📮</div>' +
       '    <div class="card-title-wrap">' +
       '      <h2 class="card-title">收信</h2>' +
-      '      <p class="card-desc">把好友发给你的整段文字粘贴进来，检验通过后就会挂上圣诞树。</p>' +
+      '      <p class="card-desc">让好友扫二维码，直接打开写给你的页面；收到转发来的文字，粘贴到下面挂上树。</p>' +
       '    </div>' +
       '  </div>' +
       '  <div class="card-body">' +
+      '    <div class="qr-row">' +
+      '      <div class="qr-box" id="qrBox"></div>' +
+      '      <div class="qr-side">' +
+      '        <b>扫码给「' + esc(db.owner.name) + '」写信</b>' +
+      '        <p>手机扫一下，会直接打开写信页面，分享码自动填好。</p>' +
+      '        <div class="qr-actions">' +
+      '          <button type="button" class="btn btn-gold btn-sm" data-act="copy-share-link">复制链接</button>' +
+      '          <button type="button" class="btn btn-sm" data-act="share-hint">怎么用？</button>' +
+      '        </div>' +
+      '      </div>' +
+      '    </div>' +
+      '    <div class="qr-meta">' +
+      '      <span class="fp"><b>信箱指纹</b> ' + esc(fmtFp(fp)) + '</span>' +
+      '      <button type="button" class="linkbtn" data-act="copy-share">复制分享码</button>' +
+      '    </div>' +
+      '    <div class="qr-sep"></div>' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>转发的信件文本</span><span class="opt">含 CMB2-LETTER</span></div>' +
+      '      <div class="field-label"><span>好友转发来的信件</span><span class="opt">含 CMB2-LETTER</span></div>' +
       '      <textarea class="textarea mono" id="receiveInput" placeholder="把好友发来的整段文字粘贴到这里……" style="min-height:120px"></textarea>' +
       '    </div>' +
       '    <button type="button" class="btn btn-green btn-block" data-act="do-receive">检验并挂上圣诞树</button>' +
       '    <div class="status" id="receiveStatus"></div>' +
       '  </div>' +
       '</article>';
+  }
+
+  /** 把分享链接画成二维码 */
+  function paintQR() {
+    var box = $('#qrBox');
+    if (!box) return;
+    var link = K.buildShareLink(C.shareBaseUrl || location.href, db.owner.shareCode);
+    var svg = window.CMB_QR ? window.CMB_QR.svg(link, 240) : null;
+    if (!svg) {
+      box.innerHTML = '<span class="qr-fail">链接太长<br>请用「复制链接」</span>';
+      return;
+    }
+    box.innerHTML = svg;
   }
 
   function listCard() {

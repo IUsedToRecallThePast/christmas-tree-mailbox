@@ -1229,6 +1229,72 @@ main {
 }
 .keycard-foot { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 
+/* ------------------------------- 二维码 ------------------------------- */
+
+.qr-row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.qr-box {
+  flex: none;
+  width: 132px;
+  height: 132px;
+  border-radius: 12px;
+  background: #fff;
+  padding: 7px;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.4);
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+}
+.qr-box svg { display: block; width: 100%; height: 100%; }
+.qr-fail {
+  font-size: 10px;
+  color: #0b1020;
+  text-align: center;
+  line-height: 1.5;
+  padding: 4px;
+}
+
+.qr-side { flex: 1; min-width: 0; }
+.qr-side b {
+  display: block;
+  font-size: 13px;
+  color: var(--ink);
+  margin-bottom: 6px;
+  line-height: 1.5;
+}
+.qr-side p {
+  margin: 0 0 10px;
+  font-size: 11.5px;
+  line-height: 1.7;
+  color: var(--muted);
+}
+.qr-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+.qr-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-top: 14px;
+  font-size: 11px;
+}
+
+.qr-sep {
+  height: 1px;
+  background: rgba(255, 255, 255, 0.07);
+  margin: 16px 0;
+}
+
+@media (max-width: 420px) {
+  .qr-box { width: 108px; height: 108px; padding: 6px; }
+  .qr-side b { font-size: 12.5px; }
+}
+
 /* ------------------------------- 弹层 ------------------------------- */
 
 .modal-backdrop {
