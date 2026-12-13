@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>隐私说明 · 圣诞树信箱</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .doc { max-width: 720px; margin: 0 auto; padding: 28px 18px 70px; position: relative; z-index: 3; }
+  .doc h1 { font-family: var(--serif); font-size: 26px; letter-spacing: .08em; margin: 10px 0 6px; }
+  .doc .meta { color: var(--dim); font-size: 12px; margin-bottom: 26px; }
+  .doc h2 { font-size: 15px; margin: 26px 0 8px; color: var(--gold-soft); letter-spacing: .04em; }
+  .doc p, .doc li { font-size: 13.5px; line-height: 1.95; color: var(--ink-soft); }
+  .doc ul { padding-left: 20px; }
+  .doc code { font-family: var(--mono); font-size: 12px; color: var(--gold); }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">🎄</span>
+    <span class="brand-text"><b>圣诞树信箱</b><i>Privacy</i></span>
+  </div>
+  <div class="topbar-right"><a class="btn btn-sm" href="index.html">← 回到信箱</a></div>
+</header>
+
+<div class="doc">
+  <h1>隐私说明</h1>
+  <p class="meta">最近更新：<span id="d">2026-12-13</span></p>
+
+  <h2>一、我们收集什么</h2>
+  <ul>
+    <li><b>微信公开信息</b>：昵称、头像、openid。仅在你主动点击「微信授权登录」并同意后获取，用于在好友的信上显示「谁写的」。</li>
+    <li><b>你填写的昵称、微信号、留言正文</b>：留言正文会先在浏览器里加密，再转发给收信人。</li>
+  </ul>
+
+  <h2>二、我们不收集什么</h2>
+  <ul>
+    <li>不读取手机号、通讯录、好友列表、位置、相册。</li>
+    <li>不收集你的浏览记录，不接入第三方统计或广告。</li>
+  </ul>
+
+  <h2>三、数据存在哪里</h2>
+  <ul>
+    <li><b>浏览器本地</b>：信箱钥匙、信件密文、界面设置都存在你自己的浏览器 <code>localStorage</code> 里。</li>
+    <li><b>服务器</b>：只在登录瞬间用授权码换取 openid 与昵称头像，<b>不保存任何信件内容</b>，也不建用户数据库。</li>
+    <li><b>转发过程</b>：信件是一段密文，通过你选择的聊天工具（例如微信）转发，服务器不参与。</li>
+  </ul>
+
+  <h2>四、加密方式</h2>
+  <p>留言正文使用 ECDH(P-256) + HKDF + AES-256-GCM 加密，需要「阅读密钥」和「收信人的信箱钥匙」两把私钥同时在场才能解开。私钥只保存在设备本地，不会上传。</p>
+
+  <h2>五、你的权利</h2>
+  <ul>
+    <li>随时在「账户与安全」里导出备份、查看钥匙卡、或清空本机全部数据。</li>
+    <li>清空后本机不再保留任何身份、钥匙与信件。</li>
+  </ul>
+
+  <h2>六、联系</h2>
+  <p>如有疑问，请联系站点维护者（微信：见站点底部）。</p>
+
+  <p style="margin-top:34px"><a href="index.html">返回圣诞树信箱</a></p>
+</div>
+
+<script>document.getElementById('d').textContent = new Date().toISOString().slice(0,10);</script>
+</body>
+</html>

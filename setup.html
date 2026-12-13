@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>密钥工具 · 圣诞树信箱</title>
+<meta name="robots" content="noindex">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%94%91%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+<style>
+  .tool-wrap { max-width: 780px; margin: 0 auto; padding: 28px 18px 60px; position: relative; z-index: 3; }
+  .key-out {
+    font-family: var(--mono); font-size: 11.5px; line-height: 1.7; color: var(--gold-soft);
+    background: rgba(2,5,12,.72); border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px; padding: 14px; word-break: break-all; white-space: pre-wrap;
+    width: 100%; resize: vertical; min-height: 96px; margin: 0;
+  }
+  .key-out.secret { color: #ffc7bf; border-color: rgba(191,64,52,.4); background: rgba(28,8,8,.6); }
+  .tool-h2 { font-family: var(--serif); font-size: 16px; letter-spacing: .06em; margin: 0 0 4px; }
+  .step { margin: 22px 0; }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">🔑</span>
+    <span class="brand-text"><b>密钥工具</b><i>Christmas Tree Mailbox · Setup</i></span>
+  </div>
+  <div class="topbar-right">
+    <a class="btn btn-sm" href="index.html">← 回到信箱</a>
+  </div>
+</header>
+
+<div class="tool-wrap">
+
+  <section class="hero" style="padding-top:6px">
+    <p class="hero-eyebrow">只在你的浏览器里生成</p>
+    <h1 class="hero-title" style="font-size:clamp(30px,7vw,44px)"><span>留言密钥</span><span class="hero-title-accent">生成器</span></h1>
+    <p class="hero-sub">为「留言正文」生成一对 P-256 密钥。公钥写进网页，私钥留到圣诞夜。</p>
+  </section>
+
+  <article class="card step">
+    <div class="note note-warn">
+      <span>⚠️</span>
+      <span><b>私钥只在你的设备上生成，本页不会发送任何数据。</b>生成后请立刻抄写/下载保存，然后清空本页。私钥一旦泄露，所有人都能提前拆信。</span>
+    </div>
+    <div class="card-foot" style="margin-top:16px">
+      <button type="button" class="btn btn-gold" id="genBtn">🎲 生成一对新密钥</button>
+      <button type="button" class="btn" id="hideBtn" disabled>遮住私钥</button>
+    </div>
+    <div class="status" id="genStatus"></div>
+  </article>
+
+  <article class="card step" id="resultCard" hidden>
+    <h2 class="tool-h2">① 公钥1（可以公开）</h2>
+    <p class="card-desc" style="margin:6px 0 10px">把下面这一整行替换掉 <code>assets/config.js</code> 里 <code>publicKey1</code> 的值。它只能用于“上锁”，泄露也没有风险。</p>
+    <pre class="key-out" id="pubOut"></pre>
+    <div class="card-foot"><button type="button" class="btn btn-sm" data-copy="pubOut">复制公钥1</button></div>
+
+    <h2 class="tool-h2" style="margin-top:26px">② 私钥1（绝对不能公开）</h2>
+    <p class="card-desc" style="margin:6px 0 10px">抄到纸上锁进抽屉，或存进离线笔记。圣诞夜把它填进 <code>config.js</code> 的 <code>privateKey1</code>（也可以直接用下面的链接打开网页）。</p>
+    <pre class="key-out secret" id="privOut"></pre>
+    <div class="card-foot">
+      <button type="button" class="btn btn-sm" data-copy="privOut">复制私钥1</button>
+      <button type="button" class="btn btn-sm" id="downloadBtn">下载为 txt</button>
+    </div>
+
+    <h2 class="tool-h2" style="margin-top:26px">③ 圣诞节当天的做法</h2>
+    <ol style="margin:8px 0 0;padding-left:20px;font-size:13px;line-height:2;color:var(--muted)">
+      <li>把上面这串私钥粘进 <code>assets/config.js</code> 的 <code>privateKey1</code>，保存并刷新网页；</li>
+      <li>或者不改文件，直接访问下面这个链接（本机预览用）：</li>
+    </ol>
+    <pre class="key-out" id="urlOut" style="margin-top:10px;color:var(--ink-soft)"></pre>
+    <div class="card-foot" style="margin-top:16px">
+      <button type="button" class="btn btn-danger btn-sm" id="clearBtn">清空本页显示</button>
+    </div>
+  </article>
+
+  <article class="card step">
+    <h2 class="tool-h2">想把公钥1 换成自己的？</h2>
+    <p class="card-desc" style="margin:8px 0 0">
+      同一套流程也适用于 <code>node tools/gen-key1.mjs</code>（命令行生成，私钥写入
+      <code>_secret_keys/key1-secret.txt</code>）。两种方式等价，选一个就好。
+    </p>
+  </article>
+
+  <p class="footer-sub" style="text-align:center;margin-top:30px">
+    本页是纯静态工具，可以离线使用 · <a href="index.html">返回圣诞树信箱</a>
+  </p>
+</div>
+
+<div id="toastRoot" class="toast-root" aria-live="polite"></div>
+
+<script src="assets/crypto.js"></script>
+<script>
+(function () {
+  'use strict';
+  var K = window.CMB_Crypto;
+  var current = null;
+
+  function toast(msg, type) {
+    var root = document.getElementById('toastRoot');
+    var n = document.createElement('div');
+    n.className = 'toast' + (type ? ' ' + type : '');
+    n.textContent = msg;
+    root.appendChild(n);
+    setTimeout(function () { n.classList.add('leaving'); setTimeout(function () { n.remove(); }, 260); }, 2400);
+  }
+
+  function copy(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text);
+    }
+    return new Promise(function (res, rej) {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed';
+      ta.style.top = '-999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = document.execCommand('copy');
+      document.body.removeChild(ta);
+      ok ? res() : rej(new Error('复制失败'));
+    });
+  }
+
+  document.getElementById('genBtn').addEventListener('click', function () {
+    var btn = this;
+    var status = document.getElementById('genStatus');
+    if (!K || !K.ready()) {
+      status.className = 'status err';
+      status.textContent = '当前浏览器不支持 WebCrypto，请换 Chrome / Edge / Safari，或用 node tools/gen-key1.mjs';
+      return;
+    }
+    btn.disabled = true;
+    status.className = 'status';
+    status.innerHTML = '<span class="spinner"></span> 正在生成…';
+    K.generateEcdhKeyPair()
+      .then(function (kp) { return K.exportPrivateJwk(kp.privateKey); })
+      .then(function (priv) {
+        var b64u = K.b64u, utf8 = K.utf8;
+        var pubCode = 'CMB2-PUB1.' + b64u(utf8(JSON.stringify({ kty: 'EC', crv: 'P-256', x: priv.x, y: priv.y })));
+        var privCode = 'CMB2-K1.' + b64u(utf8(JSON.stringify({ kty: 'EC', crv: 'P-256', x: priv.x, y: priv.y, d: priv.d })));
+        current = { pub: pubCode, priv: privCode };
+        document.getElementById('pubOut').textContent = pubCode;
+        document.getElementById('privOut').textContent = privCode;
+        document.getElementById('urlOut').textContent = location.href.replace(/setup\.html.*$/, 'index.html') + '#k1=' + privCode;
+        document.getElementById('resultCard').hidden = false;
+        document.getElementById('hideBtn').disabled = false;
+        status.className = 'status ok';
+        status.textContent = '✓ 生成好了，请马上保存私钥';
+        btn.disabled = false;
+      })
+      .catch(function (e) {
+        status.className = 'status err';
+        status.textContent = '生成失败：' + (e && e.message ? e.message : e);
+        btn.disabled = false;
+      });
+  });
+
+  document.getElementById('hideBtn').addEventListener('click', function () {
+    var el = document.getElementById('privOut');
+    if (el.dataset.hidden === '1') { el.textContent = current ? current.priv : ''; el.dataset.hidden = '0'; this.textContent = '遮住私钥'; }
+    else { el.textContent = '•••••••• •••••••• ••••••••（已遮住，点「复制私钥1」仍可复制）'; el.dataset.hidden = '1'; this.textContent = '显示私钥'; }
+  });
+
+  document.getElementById('clearBtn').addEventListener('click', function () {
+    current = null;
+    ['pubOut', 'privOut', 'urlOut'].forEach(function (id) { document.getElementById(id).textContent = '（已清空）'; });
+    document.getElementById('resultCard').hidden = true;
+  });
+
+  document.getElementById('downloadBtn').addEventListener('click', function () {
+    if (!current) return;
+    var text = '# 圣诞树信箱 · 私钥1（阅读密钥）\n# 生成时间：' + new Date().toISOString() +
+      '\n# 用途：圣诞节当天填进 assets/config.js 的 privateKey1，或访问 index.html#k1=<下面这行>\n# 警告：不要上传到任何服务器 / 公开仓库。\n\n' +
+      current.priv + '\n';
+    var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = '圣诞树信箱-私钥1.txt';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 3000);
+    toast('已下载，请离线保存', 'ok');
+  });
+
+  document.addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-copy]');
+    if (!t) return;
+    var el = document.getElementById(t.getAttribute('data-copy'));
+    if (!el) return;
+    var text = t.getAttribute('data-copy') === 'privOut' && current ? current.priv : el.textContent;
+    copy(text).then(function () { toast('已复制', 'ok'); }).catch(function () { toast('复制失败，请手动选中', 'err'); });
+  });
+})();
+</script>
+</body>
+</html>

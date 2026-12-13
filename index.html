@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#060a17">
+<title>圣诞树信箱 · Christmas Tree Mailbox</title>
+<meta name="description" content="把想说的话，挂在圣诞树上，等圣诞夜再打开。纯静态、端到端加密的时光信箱。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8E%84%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<canvas id="snow" aria-hidden="true"></canvas>
+<div class="stars" id="stars" aria-hidden="true"></div>
+<div class="aurora" aria-hidden="true"></div>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="brand-mark" aria-hidden="true">🎄</span>
+    <span class="brand-text">
+      <b id="brandName">圣诞树信箱</b>
+      <i>Christmas&nbsp;Tree&nbsp;Mailbox</i>
+    </span>
+  </div>
+  <div class="topbar-right">
+    <div class="clock-pill" id="clockPill" hidden>
+      <span class="clock-dot" aria-hidden="true"></span>
+      <span id="clockText">--</span>
+    </div>
+    <button class="userchip" id="userChip" type="button" data-act="open-me" hidden>
+      <span class="userchip-avatar" id="userChipAvatar">🎅</span>
+      <span class="userchip-name" id="userChipName">我的</span>
+    </button>
+  </div>
+</header>
+
+<main>
+  <!-- 登录 / 角色 / 开户 等门槛页，由 JS 渲染 -->
+  <section id="gate" class="gate" hidden></section>
+
+  <!-- 主界面 -->
+  <div id="shell" hidden>
+
+    <section class="hero">
+      <p class="hero-eyebrow"><span id="heroYear">2026</span> · 冬 · 已收 <span id="heroNo">0</span> 封时光信</p>
+      <h1 class="hero-title"><span>圣诞树</span><span class="hero-title-accent">信箱</span></h1>
+      <p class="hero-sub" id="heroSub">把想说的话挂上树，等圣诞夜的钟声替你拆开。</p>
+
+      <div class="countdown" id="countdown" hidden>
+        <div class="cd-cell"><b data-cd="d">--</b><span>天</span></div>
+        <div class="cd-sep">:</div>
+        <div class="cd-cell"><b data-cd="h">--</b><span>时</span></div>
+        <div class="cd-sep">:</div>
+        <div class="cd-cell"><b data-cd="m">--</b><span>分</span></div>
+        <div class="cd-sep">:</div>
+        <div class="cd-cell"><b data-cd="s">--</b><span>秒</span></div>
+      </div>
+      <p class="unlock-note" id="unlockNote"></p>
+    </section>
+
+    <div class="layout">
+      <!-- 圣诞树 -->
+      <section class="stage-col">
+        <div class="stage" id="stage">
+          <div class="stage-tag" id="stageTag" hidden></div>
+
+          <div class="tree-frame">
+            <svg class="tree-svg" viewBox="0 0 600 780" aria-hidden="true">
+              <defs>
+                <radialGradient id="halo" cx="50%" cy="40%" r="52%">
+                  <stop offset="0%" stop-color="#2f7a5c" stop-opacity=".5"/>
+                  <stop offset="55%" stop-color="#14405a" stop-opacity=".16"/>
+                  <stop offset="100%" stop-color="#070b1a" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="treeGrad" x1=".2" y1="0" x2=".9" y2="1">
+                  <stop offset="0%" stop-color="#2a8d63"/>
+                  <stop offset="45%" stop-color="#17684a"/>
+                  <stop offset="100%" stop-color="#0b3b2c"/>
+                </linearGradient>
+                <linearGradient id="treeGradB" x1=".1" y1="0" x2=".85" y2="1">
+                  <stop offset="0%" stop-color="#23795a"/>
+                  <stop offset="55%" stop-color="#14573f"/>
+                  <stop offset="100%" stop-color="#0a3226"/>
+                </linearGradient>
+                <linearGradient id="trunkGrad" x1="0" y1="0" x2="1" y2="0">
+                  <stop offset="0%" stop-color="#4a2f1c"/>
+                  <stop offset="45%" stop-color="#6b4529"/>
+                  <stop offset="100%" stop-color="#3a2415"/>
+                </linearGradient>
+                <linearGradient id="starGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#fff6d8"/>
+                  <stop offset="45%" stop-color="#ffd97a"/>
+                  <stop offset="100%" stop-color="#e0a13a"/>
+                </linearGradient>
+                <linearGradient id="snowGrad" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="0%" stop-color="#eaf3ff" stop-opacity=".95"/>
+                  <stop offset="100%" stop-color="#9fb6d6" stop-opacity=".55"/>
+                </linearGradient>
+                <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffe9a8" stop-opacity=".85"/>
+                  <stop offset="100%" stop-color="#ffca5f" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="baseGlow" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffce7a" stop-opacity=".32"/>
+                  <stop offset="55%" stop-color="#e0a13a" stop-opacity=".1"/>
+                  <stop offset="100%" stop-color="#e0a13a" stop-opacity="0"/>
+                </radialGradient>
+                <radialGradient id="ballRed" cx="34%" cy="24%" r="78%">
+                  <stop offset="0%" stop-color="#ff9a83"/>
+                  <stop offset="52%" stop-color="#cf4034"/>
+                  <stop offset="100%" stop-color="#791810"/>
+                </radialGradient>
+                <radialGradient id="ballGold" cx="34%" cy="24%" r="78%">
+                  <stop offset="0%" stop-color="#fff3c4"/>
+                  <stop offset="50%" stop-color="#e6b155"/>
+                  <stop offset="100%" stop-color="#8e6218"/>
+                </radialGradient>
+                <radialGradient id="ballBlue" cx="34%" cy="24%" r="78%">
+                  <stop offset="0%" stop-color="#bfe3ff"/>
+                  <stop offset="52%" stop-color="#4f8fc4"/>
+                  <stop offset="100%" stop-color="#173b5c"/>
+                </radialGradient>
+                <filter id="softGlow" x="-60%" y="-60%" width="220%" height="220%">
+                  <feGaussianBlur stdDeviation="4" result="b"/>
+                  <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+                </filter>
+              </defs>
+
+              <circle cx="300" cy="375" r="320" fill="url(#halo)"/>
+
+              <!-- 雪地 -->
+              <ellipse cx="300" cy="712" rx="266" ry="46" fill="url(#baseGlow)"/>
+              <ellipse cx="300" cy="710" rx="252" ry="34" fill="url(#snowGrad)" opacity=".9"/>
+              <ellipse cx="300" cy="702" rx="150" ry="18" fill="#0b1424" opacity=".38"/>
+
+              <!-- 树干 -->
+              <path d="M285 628 h30 v66 q0 8 -8 8 h-14 q-8 0 -8 -8 z" fill="url(#trunkGrad)"/>
+
+              <!-- 树冠：四层 -->
+              <g class="tiers">
+                <path class="tier tier-4" d="M300 430 C 242 502 178 576 116 650 Q 208 620 300 642 Q 392 620 484 650 C 422 576 358 502 300 430 Z" fill="url(#treeGradB)"/>
+                <path class="tier tier-3" d="M300 330 C 252 396 200 462 158 522 Q 229 498 300 516 Q 371 498 442 522 C 400 462 348 396 300 330 Z" fill="url(#treeGrad)"/>
+                <path class="tier tier-2" d="M300 232 C 262 288 222 350 200 400 Q 250 380 300 396 Q 350 380 400 400 C 378 350 338 288 300 232 Z" fill="url(#treeGrad)"/>
+                <path class="tier tier-1" d="M300 150 C 274 192 248 242 238 288 Q 269 272 300 286 Q 331 272 362 288 C 352 242 326 192 300 150 Z" fill="url(#treeGradB)"/>
+              </g>
+
+              <!-- 彩灯（JS 填充） -->
+              <g id="lights" class="lights"></g>
+
+              <!-- 彩球 -->
+              <g class="baubles">
+                <g transform="translate(300,296)">
+                  <line y1="-9" y2="0" stroke="#f0c368" stroke-opacity=".4"/>
+                  <rect x="-2.4" y="-2.2" width="4.8" height="3.8" rx="1.2" fill="#f0c368"/>
+                  <circle cy="6" r="7.4" fill="url(#ballGold)"/>
+                </g>
+                <g transform="translate(268,400)">
+                  <line y1="-9" y2="0" stroke="#f0c368" stroke-opacity=".4"/>
+                  <rect x="-2.4" y="-2.2" width="4.8" height="3.8" rx="1.2" fill="#f0c368"/>
+                  <circle cy="6" r="7.4" fill="url(#ballRed)"/>
+                </g>
+                <g transform="translate(332,400)">
+                  <line y1="-9" y2="0" stroke="#f0c368" stroke-opacity=".4"/>
+                  <rect x="-2.4" y="-2.2" width="4.8" height="3.8" rx="1.2" fill="#f0c368"/>
+                  <circle cy="6" r="7.4" fill="url(#ballBlue)"/>
+                </g>
+                <g transform="translate(250,520)">
+                  <line y1="-9" y2="0" stroke="#f0c368" stroke-opacity=".4"/>
+                  <rect x="-2.4" y="-2.2" width="4.8" height="3.8" rx="1.2" fill="#f0c368"/>
+                  <circle cy="6" r="7.4" fill="url(#ballGold)"/>
+                </g>
+                <g transform="translate(350,520)">
+                  <line y1="-9" y2="0" stroke="#f0c368" stroke-opacity=".4"/>
+                  <rect x="-2.4" y="-2.2" width="4.8" height="3.8" rx="1.2" fill="#f0c368"/>
+                  <circle cy="6" r="7.4" fill="url(#ballRed)"/>
+                </g>
+                <g transform="translate(230,646)">
+                  <line y1="-9" y2="0" stroke="#f0c368" stroke-opacity=".4"/>
+                  <rect x="-2.4" y="-2.2" width="4.8" height="3.8" rx="1.2" fill="#f0c368"/>
+                  <circle cy="6" r="7.4" fill="url(#ballBlue)"/>
+                </g>
+                <g transform="translate(370,646)">
+                  <line y1="-9" y2="0" stroke="#f0c368" stroke-opacity=".4"/>
+                  <rect x="-2.4" y="-2.2" width="4.8" height="3.8" rx="1.2" fill="#f0c368"/>
+                  <circle cy="6" r="7.4" fill="url(#ballGold)"/>
+                </g>
+              </g>
+
+              <!-- 树下礼物 -->
+              <g class="gifts">
+                <g transform="translate(186,660)">
+                  <rect width="58" height="44" rx="5" fill="#9e3329"/>
+                  <rect x="24" width="10" height="44" fill="#f0c368"/>
+                  <rect y="17" width="58" height="9" fill="#f0c368" opacity=".92"/>
+                  <path d="M24 -2 q5 -14 14 -8 q-2 8 -8 10 z" fill="#f0c368"/>
+                </g>
+                <g transform="translate(360,668)">
+                  <rect width="46" height="36" rx="4" fill="#245a86"/>
+                  <rect x="18" width="9" height="36" fill="#e9e2cf"/>
+                  <rect y="13" width="46" height="8" fill="#e9e2cf" opacity=".9"/>
+                </g>
+                <g transform="translate(258,690)">
+                  <rect width="74" height="26" rx="4" fill="#1d6b4f"/>
+                  <rect x="32" width="9" height="26" fill="#f0c368"/>
+                  <rect y="9" width="74" height="7" fill="#f0c368" opacity=".85"/>
+                </g>
+              </g>
+
+              <!-- 顶星 -->
+              <g class="topper">
+                <circle class="topper-glow" cx="300" cy="126" r="72" fill="url(#starGlow)"/>
+                <path class="topper-star" d="M300 96 L307.6 117.5 L328.5 118.7 L312.4 132 L317.6 152.3 L300 141 L282.4 152.3 L287.6 132 L271.5 118.7 L292.4 117.5 Z" fill="url(#starGrad)" filter="url(#softGlow)"/>
+              </g>
+            </svg>
+
+            <!-- 挂上去的信（JS 填充） -->
+            <div class="letter-layer" id="letters"></div>
+          </div>
+
+          <p class="stage-hint" id="stageHint">树上挂着 <b>0</b> 封信</p>
+        </div>
+      </section>
+
+      <!-- 右侧操作区 -->
+      <section class="panel-col" id="panel"></section>
+    </div>
+
+    <footer class="footer">
+      <p class="footer-line">
+        <span>🎄</span> 端到端加密 · 密钥只在你自己的浏览器里
+      </p>
+      <p class="footer-sub">
+        本站为纯静态页面，不上传、不联网存储任何内容。
+        <button type="button" class="linkbtn" data-act="show-crypto">加密是怎么做的？</button>
+      </p>
+    </footer>
+  </div>
+</main>
+
+<div id="modalRoot"></div>
+<div id="toastRoot" class="toast-root" aria-live="polite"></div>
+
+<script src="assets/config.js"></script>
+<script src="assets/crypto.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
