@@ -897,7 +897,7 @@
       '    </div>' +
       '    <div class="field">' +
       '      <div class="field-label"><span>联系方式</span><span class="opt">选填，方便 TA 找到你</span></div>' +
-      '      <input class="input" id="contactInput" maxlength="32" placeholder="微信号 / 手机号，选填" autocomplete="off">' +
+      '      <input class="input" id="contactInput" maxlength="32" placeholder="手机号 / 邮箱 / 其他，选填" autocomplete="off">' +
       '    </div>' +
       '    <div class="field">' +
       '      <div class="field-label"><span>留言正文</span><span class="counter" id="msgCounter">0 / ' + MAX_MSG + '</span></div>' +
