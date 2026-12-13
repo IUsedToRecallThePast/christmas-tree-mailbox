@@ -12,7 +12,7 @@
   var C = window.CMB_CONFIG || {};
   var K = window.CMB_Crypto;
 
-  var STORE_KEY = 'cmb.mailbox.v2';
+  var STORE_KEY = 'cmb.mailbox.v3';
   var MAX_MSG = Number(C.maxMessageLength) || 800;
 
   var SLOTS = [
@@ -112,10 +112,9 @@
 
   function blankDB() {
     return {
-      v: 2,
+      v: 3,
       createdAt: Date.now(),
-      identity: null,
-      role: null,
+      mode: null,
       owner: null,
       friend: null,
       letters: [],
@@ -463,22 +462,23 @@
     }
   }
 
-  /* ------------------------------ 顶部 / 身份 ------------------------------ */
+  /* ------------------------------ 顶部 ------------------------------ */
 
   function setTopbar() {
     var chip = $('#userChip');
     if (chip) {
-      chip.hidden = !db.identity;
-      if (db.identity) {
-        $('#userChipAvatar').innerHTML = avatarHTML(db.identity.displayName, 'ava-xs');
-        $('#userChipName').textContent = db.identity.displayName || '我的';
+      var name = db.owner ? db.owner.name : '';
+      chip.hidden = !name;
+      if (name) {
+        $('#userChipAvatar').innerHTML = avatarHTML(name, 'ava-xs');
+        $('#userChipName').textContent = name;
       }
     }
     var brand = $('#brandName');
     if (brand && C.siteName) brand.textContent = C.siteName;
   }
 
-  /* ------------------------------ 门槛页 ------------------------------ */
+  /* ------------------------------ 入口页 ------------------------------ */
 
   function renderGate(kind) {
     var gate = $('#gate');
@@ -491,115 +491,71 @@
   }
 
   function gateHTML(kind) {
-    if (kind === 'start') return gateStart();
-    if (kind === 'key-login') return gateKeyLogin();
+    if (kind === 'import') return gateImport();
     if (kind === 'setup') return gateSetup();
-    if (kind === 'import-key') return gateImportKey();
-    return '';
+    return gateStart();
   }
 
-  /** 没有登录墙：进来直接选「布置圣诞树 / 写信 / 钥匙卡登录」 */
   function gateStart() {
-    var who = db.identity && db.identity.displayName ? db.identity.displayName : '';
-    var greet = who && who !== '好友'
-      ? who + '，今天想做点什么？'
-      : '一棵只属于你们的圣诞树。写下的信会被两把钥匙锁住，圣诞夜才能打开。';
-
+    var locked = db.owner && !rt.priv2;
     return '' +
       '<div class="gate-card">' +
       '  <div class="gate-art">🎄</div>' +
       '  <h2 class="gate-title">' + esc(C.siteName || '圣诞树信箱') + '</h2>' +
-      '  <p class="gate-sub">' + esc(greet) + '</p>' +
+      '  <p class="gate-sub">一棵只属于你们的圣诞树。<br>写下的信会被两把钥匙锁住，圣诞夜才能打开。</p>' +
       '  <div class="gate-body">' +
-      '    <div class="role-grid">' +
-      '      <button type="button" class="role-opt" data-act="pick-role" data-role="owner">' +
-      '        <span class="emoji">🌲</span>' +
-      '        <span class="role-text"><span class="t">布置我的圣诞树</span><span class="d">生成一把只属于你的钥匙，把分享码发给好友，收下他们的时光信。</span></span>' +
-      '        <span class="arrow">›</span>' +
-      '      </button>' +
-      '      <button type="button" class="role-opt" data-act="pick-role" data-role="friend">' +
-      '        <span class="emoji">💌</span>' +
-      '        <span class="role-text"><span class="t">给好友写一封信</span><span class="d">用好友发来的分享码写信，内容只有圣诞夜、且只有 TA 能打开。</span></span>' +
-      '        <span class="arrow">›</span>' +
-      '      </button>' +
-      '    </div>' +
+      (locked
+        ? '<div class="note note-warn" style="margin-bottom:16px"><span>🔒</span><span>这台设备上没有「' + esc(db.owner.name) + '」的钥匙。导入备份文本就能继续用。</span></div>'
+        : '') +
+      '    <button type="button" class="btn btn-gold btn-block" data-act="create-mailbox">🌲 创建我的信箱</button>' +
+      '    <p class="gate-hint">程序会生成一把只属于你的钥匙，保存它，它就是你的账号。</p>' +
       '    <div class="gate-or">或者</div>' +
-      '    <button type="button" class="btn btn-ghost btn-block" data-act="goto-key-login">🗝️ 用钥匙卡登录</button>' +
-      '    <p class="gate-hint">创建过信箱？钥匙卡就是你的账号，粘贴即可进入。</p>' +
+      '    <button type="button" class="btn btn-ghost btn-block" data-act="goto-import">📥 从文本导入信箱</button>' +
+      '    <p class="gate-hint">粘贴之前导出的备份文本，把信箱和信一起搬过来。</p>' +
+      '    <div class="gate-or">或者</div>' +
+      '    <button type="button" class="linkbtn" data-act="guest-mode">我只想给好友写封信</button>' +
       '  </div>' +
-      '  <p class="gate-foot">不用注册。账户、密钥、信件全部保存在本机浏览器，不会上传到任何地方。</p>' +
+      '  <p class="gate-foot">不用注册。钥匙、信件全部保存在本机浏览器，不会上传到任何地方。</p>' +
       '</div>';
   }
 
-  /** 没有身份时补一个「好友」占位身份（写信时用署名覆盖） */
-  function ensureIdentity(name) {
-    if (db.identity) return;
-    db.identity = {
-      displayName: name || '好友',
-      local: true,
-      ts: Date.now(),
-    };
-    saveDB();
-  }
-
-  function gateKeyLogin() {
+  function gateImport() {
     return '' +
       '<div class="gate-card">' +
-      '  <div class="gate-art">🗝️</div>' +
-      '  <h2 class="gate-title">用钥匙卡登录</h2>' +
-      '  <p class="gate-sub">粘贴创建信箱时保存的钥匙卡（<code>CMB2-K2.</code> 开头）。<br>钥匙卡就是你的账号 —— 不需要登录，也没有口令。</p>' +
+      '  <div class="gate-art">📥</div>' +
+      '  <h2 class="gate-title">从文本导入</h2>' +
+      '  <p class="gate-sub">粘贴之前导出的备份文本（<code>CMB2-BACKUP.</code> 开头），<br>或者单张钥匙卡（<code>CMB2-K2.</code> 开头）。</p>' +
       '  <div class="gate-body">' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>钥匙卡</span><span class="opt">只在本机校验</span></div>' +
-      '      <textarea class="textarea mono" id="keyLoginInput" placeholder="CMB2-K2.……" style="min-height:110px"></textarea>' +
+      '      <div class="field-label"><span>备份文本</span><span class="opt">只在本机解析</span></div>' +
+      '      <textarea class="textarea mono" id="importInput" placeholder="CMB2-BACKUP.……  或  CMB2-K2.……" style="min-height:130px"></textarea>' +
       '    </div>' +
-      '    <button type="button" class="btn btn-gold btn-block" data-act="do-key-login">进入我的信箱</button>' +
-      '    <div class="status" id="keyLoginStatus"></div>' +
+      '    <button type="button" class="btn btn-gold btn-block" data-act="do-import">导入</button>' +
+      '    <div class="status" id="importStatus"></div>' +
       '    <div class="gate-or">或者</div>' +
-      '    <button type="button" class="btn btn-ghost btn-block" data-act="back-start">返回上一步</button>' +
+      '    <button type="button" class="btn btn-ghost btn-block" data-act="back-start">返回</button>' +
       '  </div>' +
-      '  <p class="gate-foot">钥匙卡丢了就进不来了，请像保管家门钥匙一样保管它。</p>' +
+      '  <p class="gate-foot">导入会覆盖本机当前的信箱，请先确认已经导出旧信箱。</p>' +
       '</div>';
   }
 
   function gateSetup() {
-    var def = (db.identity && db.identity.displayName && db.identity.displayName !== '好友'
-      ? db.identity.displayName
-      : '我') + '的信箱';
     return '' +
       '<div class="gate-card">' +
       '  <div class="gate-art">🌲</div>' +
-      '  <h2 class="gate-title">种下你的圣诞树</h2>' +
-      '  <p class="gate-sub">程序会生成一把 256 位高强度信箱钥匙，<br>直接交给你保管 —— 没有口令，也就没法被爆破。</p>' +
+      '  <h2 class="gate-title">创建我的信箱</h2>' +
+      '  <p class="gate-sub">程序会生成一把 256 位高强度钥匙，直接交给你保管 —— <br>没有口令，也就没法被爆破。</p>' +
       '  <div class="gate-body">' +
       '    <div class="field">' +
-      '      <div class="field-label"><span>信箱名称</span><span class="opt">本机显示用</span></div>' +
-      '      <input class="input" id="setupName" maxlength="20" value="' + esc(def) + '">' +
+      '      <div class="field-label"><span>信箱名称</span><span class="opt">会显示在分享码里</span></div>' +
+      '      <input class="input" id="setupName" maxlength="20" value="我的信箱">' +
       '    </div>' +
       '    <button type="button" class="btn btn-gold btn-block" data-act="do-setup">生成我的信箱钥匙</button>' +
       '    <div class="status" id="setupStatus"></div>' +
+      '    <div class="gate-or">或者</div>' +
+      '    <button type="button" class="btn btn-ghost btn-block" data-act="back-start">返回</button>' +
       '  </div>' +
-      '  <p class="gate-foot">下一步会把钥匙卡交给你：抄下来 / 存文件，换设备时用它恢复。<br>这把钥匙同时负责解开好友的署名和留言正文。</p>' +
-      '</div>';
-  }
-
-  function gateImportKey() {
-    return '' +
-      '<div class="gate-card">' +
-      '  <div class="gate-art">🗝️</div>' +
-      '  <h2 class="gate-title">这个设备上没有信箱钥匙</h2>' +
-      '  <p class="gate-sub">粘贴创建信箱时保存的钥匙卡（<code>CMB2-K2.</code> 开头），<br>就能重新打开「' + esc(db.owner ? db.owner.name : '你的信箱') + '」。</p>' +
-      '  <div class="gate-body">' +
-      '    <div class="field">' +
-      '      <div class="field-label"><span>钥匙卡</span><span class="opt">只在本机校验</span></div>' +
-      '      <textarea class="textarea mono" id="keyInput" placeholder="CMB2-K2.……" style="min-height:96px"></textarea>' +
-      '    </div>' +
-      '    <button type="button" class="btn btn-gold btn-block" data-act="import-key">用钥匙卡打开</button>' +
-      '    <div class="status" id="keyStatus"></div>' +
-      '    <div class="gate-or">或</div>' +
-      '    <button type="button" class="btn btn-ghost btn-block" data-act="switch-role">换个身份</button>' +
-      '  </div>' +
-      '  <p class="gate-foot">钥匙卡在创建信箱时生成，页面里也能随时再看一次。</p>' +
+      '  <p class="gate-foot">下一步会把钥匙卡交给你：抄下来 / 下载，换设备时用它恢复。<br>这把钥匙同时负责解开好友的署名和留言正文。</p>' +
       '</div>';
   }
 
@@ -609,8 +565,8 @@
     var gate = $('#gate');
     var shell = $('#shell');
     if (!gate || !shell) return;
-    if (!db.identity || !db.role) return;
-    if (db.role === 'owner' && (!db.owner || !rt.priv2)) return;
+    if (!db.owner && db.mode !== 'guest') return;
+    if (db.owner && !rt.priv2) return;
 
     gate.hidden = true;
     gate.innerHTML = '';
@@ -624,9 +580,9 @@
     var yy = unlockDate().getFullYear();
     var eyebrow = $('.hero-eyebrow');
     if (eyebrow) {
-      eyebrow.textContent = db.role === 'friend'
-        ? yy + ' · 冬 · 写给好友的时光信'
-        : yy + ' · 冬 · 已收 ' + db.letters.length + ' 封时光信';
+      eyebrow.textContent = db.owner
+        ? yy + ' · 冬 · 已收 ' + db.letters.length + ' 封时光信'
+        : yy + ' · 冬 · 写一封时光信';
     }
 
     var cd = $('#countdown');
@@ -643,9 +599,9 @@
       } else if (rt.key1State === 'invalid') {
         note.textContent = '⚠️ 阅读密钥有问题：' + rt.key1Error;
       } else if (leftMs() > 0) {
-        note.innerHTML = db.role === 'friend'
-          ? '收信人会在圣诞夜公布阅读密钥。<span data-cd-text></span>后，你写的信就能被拆开。'
-          : '阅读密钥会在圣诞夜公布。<span data-cd-text></span>后，树上的信就能拆开。';
+        note.innerHTML = db.owner
+          ? '阅读密钥会在圣诞夜公布。<span data-cd-text></span>后，树上的信就能拆开。'
+          : '正文被两把钥匙锁着，圣诞夜才会打开。<span data-cd-text></span>后。';
       } else {
         note.textContent = '⏳ 时间已经到了，但树主还没把阅读密钥挂上树 —— 再等等。';
         note.classList.add('is-wait');
@@ -676,9 +632,9 @@
   function renderHeroSub() {
     var sub = $('#heroSub');
     if (!sub) return;
-    if (db.role === 'friend') {
+    if (!db.owner) {
       sub.textContent = '写完这封信，把它交给收信人，TA 会挂到自己的圣诞树上。';
-    } else if (db.role === 'owner' && db.letters.length === 0) {
+    } else if (db.letters.length === 0) {
       sub.textContent = '树已经种好了。把分享码发给好友，等第一封信挂上来。';
     } else {
       sub.textContent = C.tagline || '把想说的话挂上树，等圣诞夜的钟声替你拆开。';
@@ -711,8 +667,10 @@
     }).join('');
 
     if (hint) {
-      if (db.role === 'friend') {
-        hint.innerHTML = db.letters.length ? '' : '这棵树属于 <b>' + esc(friendTargetName()) + '</b>，你的信会挂在这里';
+      if (!db.owner) {
+        hint.innerHTML = rt.share && rt.share.label
+          ? '这棵树属于 <b>' + esc(rt.share.label) + '</b>，你的信会挂上去'
+          : '这棵树属于你的好友，你的信会挂上去';
       } else {
         hint.innerHTML = '树上挂着 <b>' + shown.length + '</b> 封信' +
           (db.letters.length > shown.length ? '（还有 ' + (db.letters.length - shown.length) + ' 封在下面的列表里）' : '');
@@ -720,31 +678,47 @@
     }
   }
 
-  function friendTargetName() {
-    if (rt.share && rt.share.label) return rt.share.label;
-    return '收信人';
-  }
-
   /* ------------------------------ 面板 ------------------------------ */
 
   function renderPanel() {
     var panel = $('#panel');
     if (!panel) return;
-    panel.innerHTML = db.role === 'owner' ? ownerPanelHTML() : friendPanelHTML();
-    if (db.role === 'friend') {
-      setTimeout(function () {
-        var inp = $('#shareInput');
-        if (!rt.share && inp && String(inp.value).trim()) readShareInput();
-        else renderShareStatus();
-      }, 0);
+    var html = '';
+    html += db.owner ? shareCard() : guestCard();
+    html += writeCard();
+    if (db.owner) {
+      html += receiveCard();
+      html += listCard();
+      html += accountCard();
     }
+    panel.innerHTML = html;
+    setTimeout(function () {
+      if (!rt.share && ($('#shareInput') || {}).value) readShareInput();
+      else renderShareStatus();
+    }, 0);
   }
 
-  function ownerPanelHTML() {
-    return ownerShareCard() + ownerReceiveCard() + ownerListCard() + ownerAccountCard();
+  /** 访客：还没建信箱时，顶部给一个入口 */
+  function guestCard() {
+    return '' +
+      '<article class="card">' +
+      '  <div class="card-head">' +
+      '    <div class="card-icon">🎄</div>' +
+      '    <div class="card-title-wrap">' +
+      '      <h2 class="card-title">你也想要一棵树？</h2>' +
+      '      <p class="card-desc">创建信箱后会给你一把钥匙，好友就能往你的树上挂信。</p>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="card-body">' +
+      '    <div class="card-foot" style="margin-top:0">' +
+      '      <button type="button" class="btn btn-gold btn-sm" data-act="create-mailbox">创建信箱</button>' +
+      '      <button type="button" class="btn btn-sm" data-act="goto-import">从文本导入</button>' +
+      '    </div>' +
+      '  </div>' +
+      '</article>';
   }
 
-  function ownerShareCard() {
+  function shareCard() {
     var code = db.owner ? db.owner.shareCode : '';
     var fp = db.owner ? db.owner.fp : '';
     return '' +
@@ -768,7 +742,42 @@
       '</article>';
   }
 
-  function ownerReceiveCard() {
+  function writeCard() {
+    var shareVal = rt.share ? (rt.shareCodeText || '') : (rt.pendingShare || '');
+    return '' +
+      '<article class="card">' +
+      '  <div class="card-head">' +
+      '    <div class="card-icon">💌</div>' +
+      '    <div class="card-title-wrap">' +
+      '      <h2 class="card-title">写一封信</h2>' +
+      '      <p class="card-desc">粘贴好友的分享码，写下留言。署名和正文会分别锁给收信人和圣诞夜。</p>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="card-body">' +
+      '    <div class="field">' +
+      '      <div class="field-label"><span>收信人的分享码</span><span class="opt">CMB2-SHARE 开头</span></div>' +
+      '      <input class="input mono" id="shareInput" placeholder="粘贴好友发来的分享码" value="' + esc(shareVal) + '" autocomplete="off" spellcheck="false">' +
+      '      <div class="status" id="shareStatus"></div>' +
+      '    </div>' +
+      '    <div class="field">' +
+      '      <div class="field-label"><span>署名</span><span class="opt">加密后只有收信人能看</span></div>' +
+      '      <input class="input" id="nickInput2" maxlength="16" placeholder="你的昵称" value="" autocomplete="off">' +
+      '    </div>' +
+      '    <div class="field">' +
+      '      <div class="field-label"><span>联系方式</span><span class="opt">选填，方便 TA 找到你</span></div>' +
+      '      <input class="input" id="contactInput" maxlength="32" placeholder="手机号 / 邮箱 / 其他，选填" autocomplete="off">' +
+      '    </div>' +
+      '    <div class="field">' +
+      '      <div class="field-label"><span>留言正文</span><span class="counter" id="msgCounter">0 / ' + MAX_MSG + '</span></div>' +
+      '      <textarea class="textarea letter-input" id="msgInput" maxlength="' + MAX_MSG + '" placeholder="写下想对 TA 说的话……&#10;正文会用「公钥1 + 公钥2」一起上锁，我和网页都读不到。"></textarea>' +
+      '    </div>' +
+      '    <button type="button" class="btn btn-gold btn-block" data-act="do-seal">🔒 封存这封信</button>' +
+      '    <div class="status" id="sealStatus"></div>' +
+      '  </div>' +
+      '</article>';
+  }
+
+  function receiveCard() {
     return '' +
       '<article class="card">' +
       '  <div class="card-head">' +
@@ -789,7 +798,7 @@
       '</article>';
   }
 
-  function ownerListCard() {
+  function listCard() {
     var items = db.letters.slice().sort(function (a, b) { return b.receivedAt - a.receivedAt; });
     var body;
     if (!items.length) {
@@ -830,7 +839,7 @@
       '</article>';
   }
 
-  function ownerAccountCard() {
+  function accountCard() {
     var o = db.owner || {};
     return '' +
       '<article class="card">' +
@@ -838,7 +847,7 @@
       '    <div class="card-icon">🗝️</div>' +
       '    <div class="card-title-wrap">' +
       '      <h2 class="card-title">账户与钥匙</h2>' +
-      '      <p class="card-desc">信箱钥匙只存在这台设备上。换手机、清缓存前，务必先备份钥匙卡。</p>' +
+      '      <p class="card-desc">钥匙只在这台设备上。换设备、清缓存前，先导出备份文本。</p>' +
       '    </div>' +
       '  </div>' +
       '  <div class="card-body">' +
@@ -846,17 +855,16 @@
       '    <div class="kv"><span>创建于</span><span>' + esc(fmtDate(o.createdAt)) + '</span></div>' +
       '    <div class="kv"><span>指纹</span><span class="mono">' + esc(fmtFp(o.fp)) + '</span></div>' +
       '    <div class="card-foot" style="margin-top:14px">' +
+      '      <button type="button" class="btn btn-gold btn-sm" data-act="export-backup">导出备份文本</button>' +
       '      <button type="button" class="btn btn-sm" data-act="show-keycard">查看钥匙卡</button>' +
-      '      <button type="button" class="btn btn-sm" data-act="export-backup">导出备份</button>' +
-      '      <button type="button" class="btn btn-sm" data-act="import-backup">导入备份</button>' +
       '    </div>' +
       '    <details class="sect">' +
       '      <summary>更多设置</summary>' +
       '      <div class="sect-body">' +
       '        <div class="card-foot" style="margin-top:0">' +
+      '          <button type="button" class="btn btn-sm" data-act="goto-import">从文本导入</button>' +
       '          <button type="button" class="btn btn-sm" data-act="show-crypto">加密原理</button>' +
       '          <button type="button" class="btn btn-sm" data-act="lock-device">锁定本机</button>' +
-      '          <button type="button" class="btn btn-sm" data-act="switch-role">切换身份</button>' +
       '          <button type="button" class="btn btn-danger btn-sm" data-act="reset-owner">清空并重新开始</button>' +
       '        </div>' +
       '      </div>' +
@@ -865,169 +873,18 @@
       '</article>';
   }
 
-  function friendPanelHTML() {
-    if (rt.sealedText) return friendResultCard();
-    return friendWriteCard() + friendIdentityCard();
-  }
+  /* ------------------------------ 交互：创建 / 导入 ------------------------------ */
 
-  function friendWriteCard() {
-    var shareVal = rt.share ? (rt.shareCodeText || '') : (rt.pendingShare || '');
-    var nick = (db.identity && db.identity.displayName && db.identity.displayName !== '好友') ? db.identity.displayName : '';
-    return '' +
-      '<article class="card">' +
-      '  <div class="card-head">' +
-      '    <div class="card-icon">💌</div>' +
-      '    <div class="card-title-wrap">' +
-      '      <h2 class="card-title">写一封时光信</h2>' +
-      '      <p class="card-desc">信会被两把锁同时锁住：署名只有收信人能看，正文要等圣诞夜、且收信人拿自己的钥匙才能打开。</p>' +
-      '    </div>' +
-      '  </div>' +
-      '  <div class="card-body">' +
-      '    <div class="field">' +
-      '      <div class="field-label"><span>收信人的分享码</span><span class="opt">CMB2-SHARE 开头</span></div>' +
-      '      <input class="input mono" id="shareInput" placeholder="粘贴好友发来的分享码" value="' + esc(shareVal) + '" autocomplete="off" spellcheck="false">' +
-      '      <div class="status" id="shareStatus"></div>' +
-      '    </div>' +
-      '    <div class="field">' +
-      '      <div class="field-label"><span>署名</span><span class="opt">加密后只有收信人能看</span></div>' +
-      '      <div style="display:flex;gap:10px;align-items:center">' +
-      '        ' + avatarHTML(nick || '?', 'ava-lg') +
-      '        <input class="input" id="nickInput2" maxlength="16" placeholder="你的昵称" value="' + esc(nick) + '">' +
-      '      </div>' +
-      '    </div>' +
-      '    <div class="field">' +
-      '      <div class="field-label"><span>联系方式</span><span class="opt">选填，方便 TA 找到你</span></div>' +
-      '      <input class="input" id="contactInput" maxlength="32" placeholder="手机号 / 邮箱 / 其他，选填" autocomplete="off">' +
-      '    </div>' +
-      '    <div class="field">' +
-      '      <div class="field-label"><span>留言正文</span><span class="counter" id="msgCounter">0 / ' + MAX_MSG + '</span></div>' +
-      '      <textarea class="textarea letter-input" id="msgInput" maxlength="' + MAX_MSG + '" placeholder="写下想对 TA 说的话……&#10;正文会用「公钥1 + 公钥2」一起上锁，我和网页都读不到。"></textarea>' +
-      '    </div>' +
-      '    <button type="button" class="btn btn-gold btn-block" data-act="do-seal">🔒 封存这封信</button>' +
-      '    <div class="status" id="sealStatus"></div>' +
-      '  </div>' +
-      '</article>';
-  }
-
-  function friendResultCard() {
-    return '' +
-      '<article class="card">' +
-      '  <div class="card-head">' +
-      '    <div class="card-icon">🎁</div>' +
-      '    <div class="card-title-wrap">' +
-      '      <h2 class="card-title">信已经封好了</h2>' +
-      '      <p class="card-desc">把下面整段文字发给收信人。TA 粘贴进去，信就会挂到圣诞树上。</p>' +
-      '    </div>' +
-      '  </div>' +
-      '  <div class="card-body">' +
-      '    <pre class="out-text" id="sealedOut">' + esc(rt.sealedText) + '</pre>' +
-      '    <div class="card-foot">' +
-      '      <button type="button" class="btn btn-gold" data-act="copy-letter">复制全文</button>' +
-      '      <button type="button" class="btn" data-act="again-letter">再写一封</button>' +
-      '    </div>' +
-      '    <div class="note" style="margin-top:14px">' +
-      '      <span>🔐</span><span>这段文字里全是密文，任何人转发途中看到也读不懂。但请只发给收信人本人。</span>' +
-      '    </div>' +
-      '  </div>' +
-      '</article>';
-  }
-
-  function friendIdentityCard() {
-    var id = db.identity || {};
-    return '' +
-      '<article class="card">' +
-      '  <div class="card-head">' +
-      '    ' + avatarHTML(id.displayName, 'ava-lg') +
-      '    <div class="card-title-wrap">' +
-      '      <h2 class="card-title">' + esc(id.displayName || '我的身份') + '</h2>' +
-      '      <p class="card-desc">这是收信人看到的样子。</p>' +
-      '    </div>' +
-      '  </div>' +
-      '  <div class="card-body">' +
-      '    <div class="kv"><span>署名</span><span>' + esc(id.displayName || '—') + '</span></div>' +
-      '    <div class="card-foot" style="margin-top:12px">' +
-      '      <button type="button" class="btn btn-sm" data-act="edit-nick">改显示昵称</button>' +
-      '      <button type="button" class="btn btn-sm" data-act="show-crypto">加密原理</button>' +
-      '      <button type="button" class="btn btn-sm" data-act="switch-role">切换身份</button>' +
-      '    </div>' +
-      '  </div>' +
-      '</article>';
-  }
-
-  /* ------------------------------ 交互：角色 ------------------------------ */
-
-  function pickRole(role) {
-    db.role = role;
-    saveDB();
-    render();
-  }
-
-  /** 用钥匙卡登录：钥匙卡就是账号，不需要登录，也没有口令 */
-  function doKeyLogin() {
-    var val = String((($('#keyLoginInput') || {}).value) || '').trim();
-    var st = $('#keyLoginStatus');
-    var jwk;
-    try {
-      jwk = K.parsePrivateCode(val);
-      if (!jwk || !jwk.d) throw new Error('钥匙卡不完整');
-    } catch (e) {
-      if (st) { st.className = 'status err'; st.textContent = '✕ ' + (e.message || '钥匙卡格式不对'); }
+  function startCreate() {
+    if (db.owner && !rt.priv2) {
+      openConfirm({
+        title: '这台设备上已有一个信箱',
+        body: '「' + db.owner.name + '」在这台设备上被锁定了（没有钥匙）。新建会替换它，旧钥匙仍然能打开旧信箱。',
+        okText: '继续创建',
+      }).then(function (ok) { if (ok) renderGate('setup'); });
       return;
     }
-    var pub = { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y };
-    if (st) { st.className = 'status'; st.innerHTML = '<span class="spinner"></span> 正在验证钥匙…'; }
-
-    K.fingerprint(pub)
-      .then(function (fp) {
-        var same = db.owner && db.owner.fp === fp;
-        var nick = jwk.n || (same ? db.owner.name : '我的信箱');
-        var hidden = 0;
-        if (db.owner && !same) {
-          hidden = db.letters.filter(function (l) { return l.bundle.tree !== fp; }).length;
-          db.letters = db.letters.filter(function (l) { return l.bundle.tree === fp; });
-        }
-        db.owner = {
-          name: nick,
-          createdAt: jwk.c || (same ? db.owner.createdAt : Date.now()),
-          pub: pub,
-          fp: fp,
-          priv: { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y, d: jwk.d },
-          shareCode: K.encodeShareCode(pub, same && db.identity ? db.identity.displayName : nick),
-          keyAck: true,
-        };
-        db.identity = {
-          displayName: same && db.identity ? db.identity.displayName : nick,
-          local: true,
-          ts: Date.now(),
-        };
-        db.role = 'owner';
-        rt.priv2 = db.owner.priv;
-        rt.meta = {};
-        rt.plain = {};
-        saveDB();
-        render();
-        return refreshAll().then(function () {
-          toast('已用钥匙卡登录' + (hidden ? '（' + hidden + ' 封不属于这个信箱的信已隐藏）' : ''), 'ok');
-        });
-      })
-      .catch(function (e) {
-        if (st) { st.className = 'status err'; st.textContent = '✕ ' + (e.message || '登录失败'); }
-      });
-  }
-
-  function switchRole() {
-    openConfirm({
-      title: '切换身份',
-      body: '切换后回到身份选择。本地数据不会删除，随时可以切回来。',
-      okText: '去切换',
-    }).then(function (ok) {
-      if (!ok) return;
-      db.role = null;
-      rt.sealedText = '';
-      rt.share = null;
-      saveDB();
-      render();
-    });
+    renderGate('setup');
   }
 
   function doSetup() {
@@ -1052,14 +909,7 @@
             shareCode: K.encodeShareCode(pub, name),
             keyAck: false,
           };
-          if (!db.identity || db.identity.displayName === '好友') {
-            db.identity = {
-              displayName: name,
-              local: true,
-              ts: Date.now(),
-            };
-          }
-          db.role = 'owner';
+          db.mode = 'mailbox';
           rt.priv2 = priv;
           saveDB();
           rt.busy = false;
@@ -1074,37 +924,98 @@
       });
   }
 
-  function importKeyCard(val) {
+  /** 解析备份文本 / 钥匙卡，返回 Promise */
+  function importPayload(text) {
+    var s = String(text || '').trim();
+    if (!s) return Promise.reject(new Error('先粘贴备份文本'));
+
+    var i = s.indexOf('CMB2-BACKUP.');
+    if (i >= 0) {
+      var tok = s.slice(i + 12).match(/^[A-Za-z0-9_-]+/);
+      if (!tok) return Promise.reject(new Error('备份文本不完整'));
+      var data;
+      try {
+        data = JSON.parse(K.fromUtf8(K.fromB64u(tok[0])));
+      } catch (e) {
+        return Promise.reject(new Error('备份文本已损坏'));
+      }
+      if (!data || !data.priv || !data.pub || !data.priv.d) {
+        return Promise.reject(new Error('备份里没有有效的钥匙'));
+      }
+      db.owner = {
+        name: data.name || '我的信箱',
+        createdAt: data.createdAt || Date.now(),
+        pub: data.pub,
+        fp: data.fp || '',
+        priv: data.priv,
+        shareCode: K.encodeShareCode(data.pub, data.name || ''),
+        keyAck: true,
+      };
+      db.letters = Array.isArray(data.letters) ? data.letters : [];
+      db.mode = 'mailbox';
+      rt.priv2 = db.owner.priv;
+      rt.meta = {};
+      rt.plain = {};
+      return K.fingerprint(data.pub).then(function (fp) {
+        db.owner.fp = fp;
+        saveDB();
+        return { name: db.owner.name, letters: db.letters.length };
+      });
+    }
+
     var jwk;
-    try { jwk = K.parsePrivateCode(val); } catch (e) {
-      throw new Error('钥匙卡格式不对（应以 CMB2-K2. 开头）');
+    try {
+      jwk = K.parsePrivateCode(s);
+    } catch (e) {
+      return Promise.reject(new Error('既不是备份文本，也不是钥匙卡'));
     }
-    if (!jwk.d) throw new Error('钥匙卡不完整');
-    if (db.owner && (jwk.x !== db.owner.pub.x || jwk.y !== db.owner.pub.y)) {
-      throw new Error('这张钥匙卡不属于当前信箱');
-    }
-    db.owner = db.owner || {};
-    db.owner.priv = { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y, d: jwk.d };
-    rt.priv2 = db.owner.priv;
-    saveDB();
+    if (!jwk || !jwk.d) return Promise.reject(new Error('钥匙卡不完整'));
+    var pub = { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y };
+    var priv = { kty: 'EC', crv: 'P-256', x: jwk.x, y: jwk.y, d: jwk.d };
+    var name = jwk.n || '我的信箱';
+    return K.fingerprint(pub).then(function (fp) {
+      var same = db.owner && db.owner.fp === fp;
+      db.owner = {
+        name: same ? db.owner.name : name,
+        createdAt: jwk.c || (same ? db.owner.createdAt : Date.now()),
+        pub: pub,
+        fp: fp,
+        priv: priv,
+        shareCode: K.encodeShareCode(pub, same ? db.owner.name : name),
+        keyAck: true,
+      };
+      if (!same) db.letters = [];
+      db.mode = 'mailbox';
+      rt.priv2 = priv;
+      rt.meta = {};
+      rt.plain = {};
+      saveDB();
+      return { name: db.owner.name, letters: db.letters.length };
+    });
   }
 
-  function doImportKey() {
-    var val = String((($('#keyInput') || {}).value) || '').trim();
-    var st = $('#keyStatus');
-    try {
-      importKeyCard(val);
-      render();
-      refreshAll().then(function () { toast('信箱已打开', 'ok'); });
-    } catch (e) {
-      if (st) { st.className = 'status err'; st.textContent = '✕ ' + e.message; }
-    }
+  function doImport() {
+    var val = String((($('#importInput') || {}).value) || '');
+    var st = $('#importStatus');
+    if (st) { st.className = 'status'; st.innerHTML = '<span class="spinner"></span> 正在解析…'; }
+    importPayload(val)
+      .then(function (res) {
+        render();
+        refreshAll().then(function () {
+          toast('已导入「' + res.name + '」，' + res.letters + ' 封信', 'ok');
+          var s2 = $('#importStatus');
+          if (s2) { s2.className = 'status ok'; s2.textContent = '✓ 导入成功'; }
+        });
+      })
+      .catch(function (e) {
+        if (st) { st.className = 'status err'; st.textContent = '✕ ' + (e.message || '导入失败'); }
+      });
   }
 
   function lockDevice() {
     openConfirm({
       title: '锁定这台设备？',
-      body: '会从浏览器里删掉信箱钥匙的副本（信件密文保留）。下次需要粘贴钥匙卡才能打开。适合共用电脑时使用。',
+      body: '会从浏览器里删掉信箱钥匙的副本（信件密文保留）。下次需要粘贴备份文本才能打开。适合共用电脑时使用。',
       okText: '锁定',
       danger: true,
     }).then(function (ok) {
@@ -1124,7 +1035,7 @@
   function keyCardCode() {
     if (!rt.priv2) return '';
     return K.encodePrivateCode(rt.priv2, 2, {
-      nickname: db.owner ? db.owner.name : (db.identity ? db.identity.displayName : ''),
+      nickname: db.owner ? db.owner.name : '',
       createdAt: db.owner ? db.owner.createdAt : Date.now(),
     });
   }
@@ -1346,10 +1257,6 @@
         var body = K.encodeLetter(bundle);
         rt.sealedText = '🎄 圣诞树信箱 · 一封时光信\n' + body + '\n（把上面整段文字转发给收信人，TA 在圣诞夜打开）';
         rt.busy = false;
-        if (db.identity) {
-          db.identity.displayName = nick;
-          saveDB();
-        }
         renderShell();
         setTimeout(openSealedModal, 260);
         copyText(rt.sealedText).then(function () {
@@ -1554,115 +1461,74 @@
   }
 
   function openMe() {
-    var id = db.identity || {};
-    var html = '' +
+    if (!db.owner) return;
+    openModal(
       '<div class="sender-line" style="margin-bottom:16px">' +
-      '  ' + avatarHTML(id.displayName, 'ava-lg') +
-      '  <div><div class="nm">' + esc(id.displayName || '我') + '</div>' +
-      '  <div class="sub">' + (db.role === 'owner' ? '收信人 · 树主' : '寄信人') + '</div></div>' +
+      '  ' + avatarHTML(db.owner.name, 'ava-lg') +
+      '  <div><div class="nm">' + esc(db.owner.name) + '</div>' +
+      '  <div class="sub">信箱指纹 ' + esc(fmtFp(db.owner.fp)) + '</div></div>' +
       '</div>' +
-      (db.role === 'owner'
-        ? '<div class="kv"><span>信箱</span><span>' + esc(db.owner ? db.owner.name : '--') + '</span></div>' +
-          '<div class="kv"><span>指纹</span><span class="mono">' + esc(fmtFp(db.owner && db.owner.fp)) + '</span></div>' +
-          '<div class="kv"><span>信件</span><span>' + db.letters.length + ' 封</span></div>' +
-          '<div class="card-foot" style="margin-top:16px">' +
-          '  <button type="button" class="btn btn-sm" data-act="show-keycard">钥匙卡</button>' +
-          '  <button type="button" class="btn btn-sm" data-act="export-backup">导出备份</button>' +
-          '</div>'
-        : '') +
-      '<div class="card-foot" style="margin-top:14px">' +
-      '  <button type="button" class="btn btn-sm" data-act="edit-nick">改显示昵称</button>' +
-      '  <button type="button" class="btn btn-sm" data-act="switch-role">切换身份</button>' +
+      '<div class="kv"><span>信件</span><span>' + db.letters.length + ' 封</span></div>' +
+      '<div class="kv"><span>创建于</span><span>' + esc(fmtDate(db.owner.createdAt)) + '</span></div>' +
+      '<div class="card-foot" style="margin-top:16px">' +
+      '  <button type="button" class="btn btn-sm" data-act="export-backup">导出备份文本</button>' +
+      '  <button type="button" class="btn btn-sm" data-act="show-keycard">钥匙卡</button>' +
+      '</div>' +
+      '<div class="card-foot" style="margin-top:10px">' +
+      '  <button type="button" class="btn btn-sm" data-act="goto-import">从文本导入</button>' +
       '  <button type="button" class="btn btn-danger btn-sm" data-act="reset-owner">清除本机数据</button>' +
-      '</div>';
-    openModal(html, { title: '我的', autofocus: false });
+      '</div>',
+      { title: '我的信箱', autofocus: false }
+    );
   }
 
-  function editNick() {
-    openPrompt({
-      title: '显示昵称',
-      label: '好友看到的名字',
-      value: db.identity ? db.identity.displayName : '',
-      okText: '保存',
-    }).then(function (v) {
-      var name = String(v || '').trim().slice(0, 16);
-      if (!name) return;
-      if (!db.identity) db.identity = { displayName: name, local: true, ts: Date.now() };
-      db.identity.displayName = name;
-      if (db.role === 'owner' && db.owner) {
-        db.owner.shareCode = K.encodeShareCode(db.owner.pub, name);
-      }
-      saveDB();
-      render();
-      toast('已更新昵称');
-    });
-  }
+  /* ------------------------------ 备份（纯文本） / 重置 ------------------------------ */
 
-  /* ------------------------------ 备份 / 重置 ------------------------------ */
+  function buildBackupText() {
+    var payload = {
+      v: 3,
+      app: 'cmb-mailbox',
+      name: db.owner ? db.owner.name : '',
+      createdAt: db.owner ? db.owner.createdAt : 0,
+      pub: db.owner ? db.owner.pub : null,
+      fp: db.owner ? db.owner.fp : '',
+      priv: db.owner ? db.owner.priv : null,
+      letters: db.letters,
+    };
+    return 'CMB2-BACKUP.' + K.b64u(K.utf8(JSON.stringify(payload)));
+  }
 
   function exportBackup() {
-    var data = {
-      app: 'christmas-tree-mailbox',
-      v: 2,
-      exportedAt: Date.now(),
-      owner: db.owner ? {
-        name: db.owner.name,
-        createdAt: db.owner.createdAt,
-        pub: db.owner.pub,
-        fp: db.owner.fp,
-        shareCode: db.owner.shareCode,
-        priv: db.owner.priv || null,
-      } : null,
-      letters: db.letters,
-      identity: db.identity,
-      role: db.role,
-    };
-    var blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+    if (!db.owner || !rt.priv2) { toast('先打开信箱', 'err'); return; }
+    var text = buildBackupText();
+    rt.backupText = text;
+    var kb = (text.length / 1024).toFixed(1);
+    openModal(
+      '<div class="note note-warn" style="margin-bottom:14px"><span>⚠️</span><span>这段文本里有你的<b>信箱钥匙</b>和全部信件密文。存进备忘录或离线文件，别发给别人。</span></div>' +
+      '<pre class="out-text" id="backupOut" style="max-height:200px">' + esc(text) + '</pre>' +
+      '<div class="card-foot" style="margin-top:14px">' +
+      '  <button type="button" class="btn btn-gold" data-act="copy-backup">复制全文</button>' +
+      '  <button type="button" class="btn" data-act="download-backup">下载 txt</button>' +
+      '</div>' +
+      '<p style="margin:14px 0 0;font-size:12px;color:var(--dim);line-height:1.8">' +
+      '共 ' + db.letters.length + ' 封信，约 ' + kb + ' KB。<br>' +
+      '换设备时，在新页面选「从文本导入信箱」，粘贴这段文字即可全部恢复。</p>',
+      { title: '导出备份文本', autofocus: false }
+    );
+  }
+
+  function downloadBackup() {
+    var text = rt.backupText || buildBackupText();
+    var blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
     var url = URL.createObjectURL(blob);
     var a = document.createElement('a');
     a.href = url;
-    a.download = '圣诞树信箱-备份-' + new Date().toISOString().slice(0, 10) + '.json';
+    a.download = '圣诞树信箱-备份-' + new Date().toISOString().slice(0, 10) + '.txt';
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
-    toast('备份已导出（含钥匙，属于敏感文件）', 'ok');
-  }
-
-  function importBackup() {
-    var input = document.createElement('input');
-    input.type = 'file';
-    input.accept = 'application/json,.json';
-    input.onchange = function () {
-      var f = input.files && input.files[0];
-      if (!f) return;
-      var reader = new FileReader();
-      reader.onload = function () {
-        try {
-          var d = JSON.parse(String(reader.result));
-          if (!d || d.app !== 'christmas-tree-mailbox' || !d.owner) throw new Error('不是本应用的备份文件');
-          var existing = db.letters.map(function (l) { return l.id; });
-          var added = 0;
-          (d.letters || []).forEach(function (l) {
-            if (l && l.id && existing.indexOf(l.id) < 0) { db.letters.push(l); added++; }
-          });
-          if (!db.owner) {
-            db.owner = d.owner;
-            db.role = 'owner';
-            db.owner.shareCode = db.owner.shareCode || K.encodeShareCode(db.owner.pub, '');
-            if (db.owner.priv) rt.priv2 = db.owner.priv;
-          }
-          saveDB();
-          render();
-          refreshAll();
-          toast('已导入 ' + added + ' 封信', 'ok');
-        } catch (e) {
-          toast(e.message || '备份文件无法识别', 'err');
-        }
-      };
-      reader.readAsText(f, 'utf-8');
-    };
-    input.click();
+    toast('已下载备份文本', 'ok');
   }
 
   function resetOwner() {
@@ -1689,12 +1555,22 @@
 
   function onAction(act, node) {
     switch (act) {
-      case 'goto-key-login': renderGate('key-login'); break;
+      case 'lock-device': lockDevice(); break;
+      case 'export-backup': exportBackup(); break;
+      case 'copy-backup':
+        copyText(rt.backupText || '').then(function () { toast('备份文本已复制', 'ok'); }).catch(function (e) { toast(e.message, 'err'); });
+        break;
+      case 'download-backup': downloadBackup(); break;
+      case 'create-mailbox': startCreate(); break;
+      case 'goto-import': renderGate('import'); break;
+      case 'do-import': doImport(); break;
       case 'back-start': renderGate('start'); break;
-      case 'do-key-login': doKeyLogin(); break;
-      case 'pick-role': pickRole(node.getAttribute('data-role')); break;
+      case 'guest-mode':
+        db.mode = 'guest';
+        saveDB();
+        render();
+        break;
       case 'do-setup': doSetup(); break;
-      case 'import-key': doImportKey(); break;
       case 'copy-share': copyShare(); break;
       case 'copy-share-link': copyShareLink(); break;
       case 'share-hint': showShareHint(); break;
@@ -1731,11 +1607,6 @@
         refreshAll();
         toast('信箱已就绪，把分享码发给好友吧', 'ok');
         break;
-      case 'lock-device': lockDevice(); break;
-      case 'edit-nick': editNick(); break;
-      case 'export-backup': exportBackup(); break;
-      case 'import-backup': importBackup(); break;
-      case 'switch-role': switchRole(); break;
       case 'reset-owner': resetOwner(); break;
       default: break;
     }
@@ -1793,11 +1664,9 @@
   }
 
   function render() {
-    if (!db.role) { renderGate('start'); return; }
-    if (db.role === 'owner' && !db.owner) { renderGate('setup'); return; }
-    if (db.role === 'owner' && !rt.priv2) { renderGate('import-key'); return; }
-    ensureIdentity();
-    renderShell();
+    if (db.owner && rt.priv2) { renderShell(); return; }
+    if (!db.owner && db.mode === 'guest') { renderShell(); return; }
+    renderGate('start');
   }
 
   /* ------------------------------ 启动 ------------------------------ */
@@ -1826,8 +1695,10 @@
     rt.priv2 = db.owner && db.owner.priv ? db.owner.priv : null;
 
     var p = urlParams();
-    if (!db.role && p.get('s')) { db.role = 'friend'; saveDB(); }
-    if (p.get('s')) rt.pendingShare = p.get('s');
+    if (p.get('s')) {
+      rt.pendingShare = p.get('s');
+      if (!db.owner) db.mode = 'guest';
+    }
 
     resolveKey1()
       .then(function () {
