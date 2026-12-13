@@ -714,7 +714,6 @@
       html += accountCard();
     }
     panel.innerHTML = html;
-    if (db.owner) paintQR();
     setTimeout(function () {
       if (!rt.share && ($('#shareInput') || {}).value) readShareInput();
       else renderShareStatus();
@@ -777,7 +776,6 @@
   }
 
   function receiveCard() {
-    var link = K.buildShareLink(C.shareBaseUrl || location.href, db.owner.shareCode);
     var fp = db.owner.fp;
     return '' +
       '<article class="card">' +
@@ -785,24 +783,18 @@
       '    <div class="card-icon">📮</div>' +
       '    <div class="card-title-wrap">' +
       '      <h2 class="card-title">收信</h2>' +
-      '      <p class="card-desc">让好友扫二维码，直接打开写给你的页面；收到转发来的文字，粘贴到下面挂上树。</p>' +
+      '      <p class="card-desc">导出一张带二维码的海报发给好友，TA 扫码就能写给你；收到转发来的文字，粘贴到下面挂上树。</p>' +
       '    </div>' +
       '  </div>' +
       '  <div class="card-body">' +
-      '    <div class="qr-row">' +
-      '      <div class="qr-box" id="qrBox"></div>' +
-      '      <div class="qr-side">' +
-      '        <b>扫码给「' + esc(db.owner.name) + '」写信</b>' +
-      '        <p>手机扫一下，会直接打开写信页面，分享码自动填好。</p>' +
-      '        <div class="qr-actions">' +
-      '          <button type="button" class="btn btn-gold btn-sm" data-act="copy-share-link">复制链接</button>' +
-      '          <button type="button" class="btn btn-sm" data-act="share-hint">怎么用？</button>' +
-      '        </div>' +
-      '      </div>' +
-      '    </div>' +
-      '    <div class="qr-meta">' +
+      '    <button type="button" class="btn btn-gold btn-block" data-act="make-poster">🎄 导出分享海报</button>' +
+      '    <p class="gate-hint" style="margin-top:10px">海报里有二维码和你的信箱信息，保存后发微信即可。</p>' +
+      '    <div class="poster-meta">' +
       '      <span class="fp"><b>信箱指纹</b> ' + esc(fmtFp(fp)) + '</span>' +
-      '      <button type="button" class="linkbtn" data-act="copy-share">复制分享码</button>' +
+      '      <span>' +
+      '        <button type="button" class="linkbtn" data-act="copy-share-link">复制链接</button>' +
+      '        <button type="button" class="linkbtn" data-act="copy-share">复制分享码</button>' +
+      '      </span>' +
       '    </div>' +
       '    <div class="qr-sep"></div>' +
       '    <div class="field">' +
@@ -815,24 +807,55 @@
       '</article>';
   }
 
-  /** 把分享链接画成二维码 */
-  function paintQR() {
-    var box = $('#qrBox');
-    if (!box) return;
-    var link = K.buildShareLink(C.shareBaseUrl || location.href, db.owner.shareCode);
-    var svg = window.CMB_QR ? window.CMB_QR.svg(link, 240) : null;
-    if (!svg) {
-      box.innerHTML = '<span class="qr-fail">链接太长<br>请用「复制链接」</span>';
+  /** 生成分享海报，弹层里预览 + 保存 */
+  function openPoster() {
+    if (!db.owner) return;
+    if (!window.CMB_Poster) { toast('海报组件没加载出来，刷新试试', 'err'); return; }
+    var url = K.buildShareLink(C.shareBaseUrl || location.href, db.owner.shareCode);
+    var canvas = window.CMB_Poster.render({
+      name: db.owner.name,
+      fp: fmtFp(db.owner.fp),
+      url: url,
+    });
+    if (!canvas) { toast('链接太长，二维码放不下，请用「复制链接」', 'err'); return; }
+
+    var dataUrl;
+    try {
+      dataUrl = canvas.toDataURL('image/png');
+    } catch (e) {
+      toast('导出失败，可能是浏览器限制', 'err');
       return;
     }
-    box.innerHTML = svg;
+    rt.posterData = dataUrl;
+
+    openModal(
+      '<div class="poster-wrap"><img id="posterImg" src="' + dataUrl + '" alt="分享海报"></div>' +
+      '<div class="card-foot" style="margin-top:16px">' +
+      '  <button type="button" class="btn btn-gold" data-act="download-poster">保存图片</button>' +
+      '  <button type="button" class="btn" data-act="copy-share-link">复制链接</button>' +
+      '</div>' +
+      '<p style="margin:14px 0 0;font-size:12px;color:var(--dim);line-height:1.8;text-align:center">' +
+      '手机上可以长按图片保存；电脑上点「保存图片」下载 PNG。</p>',
+      { title: '分享海报', autofocus: false }
+    );
+  }
+
+  function downloadPoster() {
+    if (!rt.posterData) return;
+    var a = document.createElement('a');
+    a.href = rt.posterData;
+    a.download = '圣诞树信箱-海报-' + new Date().toISOString().slice(0, 10) + '.png';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    toast('海报已保存', 'ok');
   }
 
   function listCard() {
     var items = db.letters.slice().sort(function (a, b) { return b.receivedAt - a.receivedAt; });
     var body;
     if (!items.length) {
-      body = '<div class="empty"><span class="big">🎄</span>树上还空着。<br>把上面的分享码发给好友，第一封信就会挂在这里。</div>';
+      body = '<div class="empty"><span class="big">🎄</span>树上还空着。<br>把上面的海报发给好友，第一封信就会挂在这里。</div>';
     } else {
       body = '<ul class="letter-list">' + items.map(function (l) {
         var m = rt.meta[l.id] || { nick: '好友', contact: '' };
@@ -1591,6 +1614,8 @@
         copyText(rt.backupText || '').then(function () { toast('备份文本已复制', 'ok'); }).catch(function (e) { toast(e.message, 'err'); });
         break;
       case 'download-backup': downloadBackup(); break;
+      case 'make-poster': openPoster(); break;
+      case 'download-poster': downloadPoster(); break;
       case 'create-mailbox': startCreate(); break;
       case 'goto-import': renderGate('import'); break;
       case 'do-import': doImport(); break;
