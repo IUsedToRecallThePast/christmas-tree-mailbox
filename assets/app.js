@@ -510,6 +510,34 @@
     gate.hidden = false;
     gate.innerHTML = gateHTML(kind);
     setTopbar();
+    if (kind === 'setup') {
+      var el = $('#setupName');
+      if (el) { fitNameWidth(el); el.focus(); }
+    }
+  }
+
+  /** 让输入框宽度跟着内容走，好让「的信箱」紧贴在名字后面 */
+  function fitNameWidth(el) {
+    if (!el) return;
+    var ruler = fitNameWidth.ruler;
+    if (!ruler) {
+      ruler = document.createElement('span');
+      ruler.setAttribute('aria-hidden', 'true');
+      ruler.style.cssText =
+        'position:absolute;left:-9999px;top:-9999px;white-space:pre;visibility:hidden;pointer-events:none';
+      document.body.appendChild(ruler);
+      fitNameWidth.ruler = ruler;
+    }
+    var cs = window.getComputedStyle(el);
+    ruler.style.fontFamily = cs.fontFamily;
+    ruler.style.fontSize = cs.fontSize;
+    ruler.style.fontWeight = cs.fontWeight;
+    ruler.style.letterSpacing = cs.letterSpacing;
+    ruler.textContent = el.value || el.placeholder || '';
+    var w = 0;
+    try { w = ruler.getBoundingClientRect().width; } catch (e) { w = 0; }
+    if (!w) w = (el.value || el.placeholder || '').length * 16;
+    el.style.width = Math.max(26, Math.ceil(w) + 3) + 'px';
   }
 
   function gateHTML(kind) {
@@ -566,18 +594,21 @@
       '<div class="gate-card">' +
       '  <div class="gate-art">🌲</div>' +
       '  <h2 class="gate-title">创建我的信箱</h2>' +
-      '  <p class="gate-sub">程序会生成一把 256 位高强度钥匙，直接交给你保管 —— <br>没有口令，也就没法被爆破。</p>' +
+      '  <p class="gate-sub">起个名字吧，好友写信时会看到它。<br>接下来程序会生成一把只属于你的钥匙。</p>' +
       '  <div class="gate-body">' +
       '    <div class="field">' +
       '      <div class="field-label"><span>信箱名称</span><span class="opt">好友写信时能看到</span></div>' +
-      '      <input class="input" id="setupName" maxlength="20" value="我的信箱">' +
+      '      <div class="name-field">' +
+      '        <input id="setupName" maxlength="12" placeholder="你的名字" autocomplete="off" spellcheck="false" autofocus>' +
+      '        <span class="name-suffix">的信箱</span>' +
+      '      </div>' +
       '    </div>' +
       '    <button type="button" class="btn btn-gold btn-block" data-act="do-setup">生成我的信箱钥匙</button>' +
       '    <div class="status" id="setupStatus"></div>' +
       '    <div class="gate-or">或者</div>' +
       '    <button type="button" class="btn btn-ghost btn-block" data-act="back-start">返回</button>' +
       '  </div>' +
-      '  <p class="gate-foot">下一步会把钥匙卡交给你：抄下来 / 下载，换设备时用它恢复。<br>这把钥匙同时负责解开好友的署名和留言正文。</p>' +
+      '  <p class="gate-foot">下一步会把钥匙卡交给你：抄下来 / 下载，换设备时用它恢复。</p>' +
       '</div>';
   }
 
@@ -935,8 +966,12 @@
 
   function doSetup() {
     if (rt.busy) return;
-    var name = String((($('#setupName') || {}).value) || '').trim();
-    if (!name) { toast('给信箱起个名字吧', 'err'); return; }
+    var input = String((($('#setupName') || {}).value) || '').trim();
+    if (!input) { toast('给信箱起个名字吧', 'err'); return; }
+    // 后面固定接「的信箱」；用户自己打了也不重复
+    var base = input.replace(/的信箱$/, '').trim();
+    if (!base) { toast('给信箱起个名字吧', 'err'); return; }
+    var name = base + '的信箱';
     rt.busy = true;
     var btn = $('[data-act="do-setup"]');
     if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> 正在生成强密钥…'; }
@@ -1743,6 +1778,7 @@
         clearTimeout(rt.shareTimer);
         rt.shareTimer = setTimeout(readShareInput, 220);
       }
+      if (t.id === 'setupName') fitNameWidth(t);
     });
 
     document.addEventListener('keydown', function (ev) {
