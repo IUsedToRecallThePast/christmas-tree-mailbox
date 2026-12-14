@@ -448,9 +448,10 @@
   }
 
 
-  function encodeShareCode(pubJwk, label) {
+  function encodeShareCode(pubJwk, label, createdAt) {
     var body = { v: 2, t: 'share', p: { x: pubJwk.x, y: pubJwk.y } };
     if (label) body.n = String(label).slice(0, 24);
+    if (createdAt) body.c = Number(createdAt) || 0;
     return 'CMB2-SHARE.' + bytesToB64u(utf8(JSON.stringify(body)));
   }
 
@@ -481,7 +482,11 @@
       throw new Error('分享码已损坏，请让好友重新复制');
     }
     if (!body || !body.p || !body.p.x || !body.p.y) throw new Error('分享码里没有有效的公钥');
-    return { pub: { kty: 'EC', crv: 'P-256', x: body.p.x, y: body.p.y }, label: body.n || '' };
+    return {
+      pub: { kty: 'EC', crv: 'P-256', x: body.p.x, y: body.p.y },
+      label: body.n || '',
+      createdAt: Number(body.c) || 0,
+    };
   }
 
   /** 「分享链接」：带上分享码，好友点开自动填好 */

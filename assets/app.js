@@ -550,6 +550,24 @@
 
   function gateStart() {
     var locked = db.owner && !rt.priv2;
+
+    /* 已经登录了信箱：不再摆「创建我的信箱」，免得误点把信箱换掉 */
+    if (db.owner && rt.priv2) {
+      return '' +
+        '<div class="gate-card">' +
+        '  <div class="gate-art">🎄</div>' +
+        '  <h2 class="gate-title">' + esc(db.owner.name) + '</h2>' +
+        '  <p class="gate-sub">这个信箱已经在你这台设备上了。</p>' +
+        '  <div class="gate-body">' +
+        '    <button type="button" class="btn btn-gold btn-block" data-act="back-mailbox">回到我的信箱</button>' +
+        '    <div class="gate-or">或者</div>' +
+        '    <button type="button" class="btn btn-ghost btn-block" data-act="goto-import">📥 换成另一个信箱</button>' +
+        '    <p class="gate-hint">粘贴另一份备份文本，会覆盖这台设备上当前的信箱。</p>' +
+        '  </div>' +
+        '  <p class="gate-foot">当前信箱的钥匙只保存在这台设备上，换设备前先导出备份。</p>' +
+        '</div>';
+    }
+
     return '' +
       '<div class="gate-card">' +
       '  <div class="gate-art">🎄</div>' +
@@ -1031,13 +1049,14 @@
       .then(function (priv) {
         var pub = { kty: 'EC', crv: 'P-256', x: priv.x, y: priv.y };
         return K.fingerprint(pub).then(function (fp) {
+          var now = Date.now();
           db.owner = {
             name: name,
-            createdAt: Date.now(),
+            createdAt: now,
             pub: pub,
             fp: fp,
             priv: priv,
-            shareCode: K.encodeShareCode(pub, name),
+            shareCode: K.encodeShareCode(pub, name, now),
             keyAck: false,
           };
           db.mode = 'mailbox';
@@ -1079,7 +1098,7 @@
         pub: data.pub,
         fp: data.fp || '',
         priv: data.priv,
-        shareCode: K.encodeShareCode(data.pub, data.name || ''),
+        shareCode: K.encodeShareCode(data.pub, data.name || '', data.createdAt || Date.now()),
         keyAck: true,
       };
       db.letters = Array.isArray(data.letters) ? data.letters : [];
@@ -1112,7 +1131,7 @@
         pub: pub,
         fp: fp,
         priv: priv,
-        shareCode: K.encodeShareCode(pub, same ? db.owner.name : name),
+        shareCode: K.encodeShareCode(pub, same ? db.owner.name : name, jwk.c || Date.now()),
         keyAck: true,
       };
       if (!same) db.letters = [];
@@ -1311,7 +1330,13 @@
     try {
       var dec = K.decodeShareCode(val);
       K.fingerprint(dec.pub).then(function (fp) {
-        rt.share = { pub: dec.pub, fp: fp, label: dec.label || '', raw: val };
+        rt.share = {
+          pub: dec.pub,
+          fp: fp,
+          label: dec.label || '',
+          createdAt: dec.createdAt || 0,
+          raw: val,
+        };
         rt.shareCodeText = val;
         renderShareStatus();
       });
@@ -1327,8 +1352,8 @@
     if (!s) return;
     if (!rt.share) { s.className = 'status'; s.textContent = ''; return; }
     s.className = 'status ok';
-    s.innerHTML = '✓ 收信人 <b>' + esc(rt.share.label || '（未署名）') + '</b> · 信箱指纹 <b class="mono">' +
-      esc(fmtFp(rt.share.fp)) + '</b>';
+    s.innerHTML = '✓ 收信人 <b>' + esc(rt.share.label || '（未署名）') + '</b>' +
+      (rt.share.createdAt ? ' · 建于 ' + esc(fmtDate(rt.share.createdAt)) : '');
   }
 
   function doSeal() {
@@ -1753,8 +1778,12 @@
       case 'download-poster': downloadPoster(); break;
       case 'create-mailbox': startCreate(); break;
       case 'goto-import': renderGate('import'); break;
+      case 'back-mailbox': renderShell(); break;
       case 'do-import': doImport(); break;
-      case 'back-start': renderGate('start'); break;
+      case 'back-start':
+        if (db.owner && rt.priv2) renderShell();
+        else renderGate('start');
+        break;
       case 'guest-mode':
         db.mode = 'guest';
         saveDB();
@@ -1820,7 +1849,8 @@
       var node = ev.target.closest('[data-act]');
       if (!node) return;
       var act = node.getAttribute('data-act');
-      if (act === 'backdrop' && !node.classList.contains('modal-backdrop')) return;
+      /* 只有点到遮罩本身才算「点外面关闭」，点弹层里面的任何地方都不该关 */
+      if (act === 'backdrop' && ev.target !== node) return;
       ev.preventDefault();
       onAction(act, node);
     });
