@@ -1217,7 +1217,6 @@
         keyAck: true,
       };
       db.letters = Array.isArray(data.letters) ? data.letters : [];
-      db.sent = Array.isArray(data.sent) ? data.sent : [];
       db.mode = 'mailbox';
       rt.priv2 = db.owner.priv;
       rt.meta = {};
@@ -1837,7 +1836,6 @@
       fp: db.owner ? db.owner.fp : '',
       priv: db.owner ? db.owner.priv : null,
       letters: db.letters,
-      sent: Array.isArray(db.sent) ? db.sent : [],
     };
     return 'CMB2-BACKUP.' + K.b64u(K.utf8(JSON.stringify(payload)));
   }
@@ -2018,6 +2016,13 @@
       var p = urlParams();
       if (p.get('k1') || p.get('key1')) {
         resolveKey1().then(function () { refreshAll(); });
+      }
+      if (p.get('s') && !db.owner) {
+        rt.pendingShare = p.get('s');
+        db.mode = 'guest';
+        saveDB();
+        render();
+        setTimeout(readShareInput, 300);
       }
     });
   }
