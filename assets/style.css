@@ -1927,3 +1927,18 @@ details.sect > .sect-body { padding-top: 10px; animation: fadeIn 0.25s ease; }
   letter-spacing: 0.02em;
 }
 .lv-chars b { color: var(--gold); font-size: 15px; font-variant-numeric: tabular-nums; }
+.sent-row {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.sent-row:hover .sent-to { color: var(--gold); }

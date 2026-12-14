@@ -1050,7 +1050,7 @@
       '</article>';
   }
 
-  /** 写信记录：封存过的信，丢了还能再复制一份 */
+  /** 写信记录：封存过的信，自己也能再翻出来看/复制 */
   function sentCard() {
     var items = Array.isArray(db.sent) ? db.sent : [];
     if (!items.length) return '';
@@ -1058,11 +1058,13 @@
       var st = styleById(s.style);
       return '' +
         '<li class="sent-item">' +
-        '  <span class="sent-ico sc-' + st.id + '">' + st.icon + '</span>' +
-        '  <span class="sent-main">' +
-        '    <span class="sent-to">' + esc(s.to || '未署名收信人') + '</span>' +
-        '    <span class="sent-meta">' + esc(fmtDate(s.at)) + ' · ' + (s.chars || 0) + ' 字</span>' +
-        '  </span>' +
+        '  <button type="button" class="sent-row" data-act="open-sent" data-idx="' + i + '">' +
+        '    <span class="sent-ico sc-' + st.id + '">' + st.icon + '</span>' +
+        '    <span class="sent-main">' +
+        '      <span class="sent-to">' + esc(s.to || '未署名收信人') + '</span>' +
+        '      <span class="sent-meta">' + esc(fmtDate(s.at)) + ' · ' + (s.chars || 0) + ' 字</span>' +
+        '    </span>' +
+        '  </button>' +
         '  <button type="button" class="btn btn-sm" data-act="copy-sent" data-idx="' + i + '">复制</button>' +
         '  <button type="button" class="letter-del" data-act="del-sent" data-idx="' + i + '" title="删除">✕</button>' +
         '</li>';
@@ -1073,7 +1075,7 @@
       '    <div class="card-icon">📝</div>' +
       '    <div class="card-title-wrap">' +
       '      <h2 class="card-title">写信记录</h2>' +
-      '      <p class="card-desc">你封存过的信都留了一份密文在这里，聊天记录丢了可以再来复制。</p>' +
+      '      <p class="card-desc">你写过什么，在这里都留了一份。点开可以再看一遍，聊天记录丢了也能再复制。</p>' +
       '    </div>' +
       '  </div>' +
       '  <div class="card-body">' +
@@ -1083,11 +1085,47 @@
       '</article>';
   }
 
+  function openSent(idx) {
+    var s = (db.sent || [])[Number(idx)];
+    if (!s) return;
+    var st = styleById(s.style);
+    var hasPlain = typeof s.plain === 'string' && s.plain.length > 0;
+    var paper = hasPlain
+      ? '<div class="paper theme-' + st.id + '">' + esc(s.plain) +
+        '<div class="seal-stamp">圣诞<br>信箱</div>' +
+        '<div class="paper-mark">' + st.icon + '</div>' +
+        '</div>'
+      : '<div class="note"><span>📦</span><span>这条是更早的记录，只留了密文，点「复制密文」还能拿去发。</span></div>';
+    var html = '' +
+      '<div class="sender-line" style="margin-bottom:14px">' +
+      '  ' + avatarHTML(s.to || '?', 'ava-lg') +
+      '  <div style="min-width:0">' +
+      '    <div class="nm">写给 ' + esc(s.to || '收信人') + '</div>' +
+      '    <div class="sub"><span class="style-tag">' + st.icon + ' ' + st.name + '</span> · ' +
+        esc(fmtDate(s.at)) + ' · ' + (s.chars || 0) + ' 字</div>' +
+      '  </div>' +
+      '</div>' +
+      paper +
+      '<div class="card-foot" style="margin-top:16px;justify-content:space-between">' +
+      (hasPlain ? '  <button type="button" class="btn btn-gold btn-sm" data-act="copy-sent-plain" data-idx="' + Number(idx) + '">复制原文</button>' : '<span></span>') +
+      '  <button type="button" class="btn btn-sm" data-act="copy-sent" data-idx="' + Number(idx) + '">复制密文</button>' +
+      '  <button type="button" class="btn btn-danger btn-sm" data-act="del-sent" data-idx="' + Number(idx) + '">删除</button>' +
+      '</div>' +
+      '<p class="draft-hint">原文只存在这台设备上，方便你自己回看；发出去的仍是下面那段密文。</p>';
+    openModal(html, { title: '写信记录', autofocus: false });
+  }
+
   function copySent(idx) {
     var s = (db.sent || [])[Number(idx)];
     if (!s) return;
     var text = '🎄 圣诞树信箱 · 一封时光信\n' + s.text + '\n（把上面整段文字转发给收信人，TA 在圣诞夜打开）';
-    copyText(text).then(function () { toast('这封信的全文已复制', 'ok'); }).catch(function (e) { toast(e.message, 'err'); });
+    copyText(text).then(function () { toast('密文已复制，可以发给收信人', 'ok'); }).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  function copySentPlain(idx) {
+    var s = (db.sent || [])[Number(idx)];
+    if (!s || typeof s.plain !== 'string') return;
+    copyText(s.plain).then(function () { toast('原文已复制', 'ok'); }).catch(function (e) { toast(e.message, 'err'); });
   }
 
   function deleteSent(idx) {
@@ -1095,6 +1133,7 @@
     if (!db.sent || !db.sent[i]) return;
     db.sent.splice(i, 1);
     saveDB();
+    closeModal();
     renderShell();
     toast('已删除这条记录');
   }
@@ -1537,6 +1576,7 @@
           to: share.label || '',
           style: styleById(rt.letterStyle).id,
           chars: text.length,
+          plain: text,
           text: body,
         });
         if (db.sent.length > 30) db.sent.length = 30;
@@ -1904,7 +1944,9 @@
         break;
       case 'download-backup': downloadBackup(); break;
       case 'pick-style': pickStyle(node.getAttribute('data-style')); break;
+      case 'open-sent': openSent(node.getAttribute('data-idx')); break;
       case 'copy-sent': copySent(node.getAttribute('data-idx')); break;
+      case 'copy-sent-plain': copySentPlain(node.getAttribute('data-idx')); break;
       case 'del-sent': deleteSent(node.getAttribute('data-idx')); break;
       case 'make-poster': openPoster(); break;
       case 'download-poster': downloadPoster(); break;
