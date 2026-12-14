@@ -729,15 +729,17 @@
     layer.innerHTML = shown.map(function (l, i) {
       var pos = SLOTS[i];
       var m = rt.meta[l.id] || { nick: '好友' };
+      var st = styleById(m.style);
       var opened = rt.key1 && rt.plain[l.id] && rt.plain[l.id].ok;
       return '' +
         '<button type="button" class="ornament ' + (opened ? 'is-open' : 'is-sealed') + '"' +
         ' data-act="open-letter" data-id="' + esc(l.id) + '"' +
         ' style="left:' + pos[0] + '%;top:' + pos[1] + '%;--in-delay:' + (i * 0.07) + 's;--swing-delay:' + (i * 0.4) + 's"' +
-        ' title="' + esc(m.nick) + ' 的信">' +
+        ' title="' + esc(m.nick) + ' 的信 · ' + esc(st.name) + '">' +
         '  <span class="ornament-thread"></span>' +
-        '  <span class="ornament-body">' +
-        '    <span class="ornament-photo">' + avatarHTML(m.nick, 'ava-fill') + '</span>' +
+        '  <span class="ornament-body sc-' + st.id + '">' +
+        '    <span class="ornament-flap"></span>' +
+        '    <span class="ornament-icon">' + st.icon + '</span>' +
         '    <span class="ornament-badge">' + (opened ? '✉️' : '🔒') + '</span>' +
         '  </span>' +
         '</button>';

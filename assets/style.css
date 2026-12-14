@@ -1942,3 +1942,42 @@ details.sect > .sect-body { padding-top: 10px; animation: fadeIn 0.25s ease; }
   cursor: pointer;
 }
 .sent-row:hover .sent-to { color: var(--gold); }
+/* ------------------------------- 树上的信：按信封样式画 ------------------------------- */
+
+.ornament-body {
+  width: clamp(46px, 10.4vw, 62px);
+  aspect-ratio: 1.34 / 1;
+  border-radius: 7px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  overflow: visible;
+  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.5), inset 0 0 0 1px rgba(255, 255, 255, 0.22);
+}
+.ornament-body .ornament-photo { display: none; }
+
+.ornament-flap {
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 58%;
+  border-radius: 7px 7px 0 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0.16), rgba(0, 0, 0, 0.02));
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  pointer-events: none;
+}
+.ornament-body.sc-plain .ornament-flap { background: linear-gradient(180deg, rgba(160, 130, 70, 0.35), rgba(160, 130, 70, 0)); }
+
+.ornament-icon {
+  position: relative;
+  z-index: 1;
+  font-size: clamp(15px, 3.4vw, 19px);
+  line-height: 1;
+  margin-top: 5px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+.ornament.is-sealed .ornament-body { filter: saturate(0.9) brightness(0.96); }
+
+@media (max-width: 420px) {
+  .ornament-icon { font-size: 15px; margin-top: 4px; }
+}
