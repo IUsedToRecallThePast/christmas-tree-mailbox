@@ -1883,3 +1883,47 @@ details.sect > .sect-body { padding-top: 10px; animation: fadeIn 0.25s ease; }
   .sc-prev { height: 30px; font-size: 15px; }
   .style-chip { font-size: 11px; padding: 7px 4px 6px; }
 }
+/* ------------------------------- 草稿 / 写信记录 ------------------------------- */
+
+.draft-hint {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.7;
+  color: var(--dim);
+  text-align: center;
+}
+.draft-hint:empty { display: none; }
+
+.sent-list { list-style: none; margin: 0; padding: 0; }
+
+.sent-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+.sent-item:last-child { border-bottom: 0; }
+
+.sent-ico {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  display: grid;
+  place-items: center;
+  font-size: 16px;
+  box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.18);
+}
+
+.sent-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.sent-to { font-size: 13px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sent-meta { font-size: 11px; color: var(--dim); }
+
+.lv-chars {
+  margin: 14px 0 0;
+  font-size: 12.5px;
+  color: var(--muted);
+  letter-spacing: 0.02em;
+}
+.lv-chars b { color: var(--gold); font-size: 15px; font-variant-numeric: tabular-nums; }

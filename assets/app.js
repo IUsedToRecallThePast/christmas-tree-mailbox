@@ -118,6 +118,7 @@
       owner: null,
       friend: null,
       letters: [],
+      sent: [],
     };
   }
 
@@ -198,6 +199,8 @@
     busy: false,
     pendingShare: '',
     letterStyle: 'plain',
+    draft: null,
+    draftTimer: null,
   };
 
   /* ------------------------------ 时间 ------------------------------ */
@@ -340,6 +343,7 @@
             nick: acc.nickname || '好友',
             contact: acc.contact || '',
             style: styleById(acc.style).id,
+            chars: acc.chars || 0,
             ts: acc.ts || l.bundle.sentAt,
           };
         })
@@ -760,6 +764,7 @@
     if (db.owner) html += receiveCard();
     else html += guestCard();
     html += writeCard();
+    html += sentCard();
     if (db.owner) {
       html += listCard();
       html += accountCard();
@@ -792,7 +797,11 @@
   }
 
   function writeCard() {
-    var shareVal = rt.share ? (rt.shareCodeText || '') : (rt.pendingShare || '');
+    var d = rt.draft || {};
+    var shareVal = rt.share ? (rt.shareCodeText || '') : (rt.pendingShare || d.shareInput || '');
+    var nickVal = d.nick || '';
+    var contactVal = d.contact || '';
+    var msgVal = d.msg || '';
     return '' +
       '<article class="card">' +
       '  <div class="card-head">' +
@@ -810,21 +819,76 @@
       '    </div>' +
       '    <div class="field">' +
       '      <div class="field-label"><span>署名</span><span class="opt">只有收信人能看</span></div>' +
-      '      <input class="input" id="nickInput2" maxlength="16" placeholder="你的昵称" value="" autocomplete="off">' +
+      '      <input class="input" id="nickInput2" maxlength="16" placeholder="你的昵称" value="' + esc(nickVal) + '" autocomplete="off">' +
       '    </div>' +
       '    <div class="field">' +
       '      <div class="field-label"><span>联系方式</span><span class="opt">选填，方便 TA 找到你</span></div>' +
-      '      <input class="input" id="contactInput" maxlength="32" placeholder="手机号 / 邮箱 / 其他，选填" autocomplete="off">' +
+      '      <input class="input" id="contactInput" maxlength="32" placeholder="手机号 / 邮箱 / 其他，选填" value="' + esc(contactVal) + '" autocomplete="off">' +
       '    </div>' +
       styleField() +
       '    <div class="field">' +
-      '      <div class="field-label"><span>留言正文</span><span class="counter" id="msgCounter">0 / ' + MAX_MSG + '</span></div>' +
-      '      <textarea class="textarea letter-input" id="msgInput" maxlength="' + MAX_MSG + '" placeholder="写下想对 TA 说的话……&#10;只有收信人，在圣诞夜，才能打开。"></textarea>' +
+      '      <div class="field-label"><span>留言正文</span><span class="counter" id="msgCounter">' + msgVal.length + ' / ' + MAX_MSG + '</span></div>' +
+      '      <textarea class="textarea letter-input" id="msgInput" maxlength="' + MAX_MSG + '" placeholder="写下想对 TA 说的话……&#10;只有收信人，在圣诞夜，才能打开。">' + esc(msgVal) + '</textarea>' +
       '    </div>' +
       '    <button type="button" class="btn btn-gold btn-block" data-act="do-seal">🔒 封存这封信</button>' +
       '    <div class="status" id="sealStatus"></div>' +
+      '    <p class="draft-hint" id="draftHint">' + draftHintText() + '</p>' +
       '  </div>' +
       '</article>';
+  }
+
+  /* ------------------------------ 草稿（写信记录） ------------------------------ */
+
+  var DRAFT_KEY = 'cmb.draft.v1';
+
+  function loadDraft() {
+    try {
+      var raw = localStorage.getItem(DRAFT_KEY);
+      return raw ? JSON.parse(raw) : null;
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function draftHintText() {
+    var d = rt.draft;
+    if (!d || (!d.msg && !d.nick && !d.shareInput)) return '';
+    return '草稿已自动保存到本机' + (d.at ? ' · ' + fmtDate(d.at) : '') + '，关掉页面也不会丢';
+  }
+
+  function saveDraft() {
+    var share = ($('#shareInput') || {}).value || '';
+    var nick = ($('#nickInput2') || {}).value || '';
+    var contact = ($('#contactInput') || {}).value || '';
+    var msg = ($('#msgInput') || {}).value || '';
+    if (!share.trim() && !nick.trim() && !contact.trim() && !msg.trim()) {
+      rt.draft = null;
+      try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+      var h0 = $('#draftHint');
+      if (h0) h0.textContent = '';
+      return;
+    }
+    rt.draft = {
+      shareInput: share,
+      nick: nick,
+      contact: contact,
+      msg: msg,
+      style: rt.letterStyle || 'plain',
+      at: Date.now(),
+    };
+    try { localStorage.setItem(DRAFT_KEY, JSON.stringify(rt.draft)); } catch (e) { /* ignore */ }
+    var h = $('#draftHint');
+    if (h) h.textContent = draftHintText();
+  }
+
+  function clearDraft() {
+    rt.draft = null;
+    try { localStorage.removeItem(DRAFT_KEY); } catch (e) { /* ignore */ }
+  }
+
+  function scheduleDraft() {
+    clearTimeout(rt.draftTimer);
+    rt.draftTimer = setTimeout(saveDraft, 350);
   }
 
   /* ------------------------------ 信封样式 ------------------------------ */
@@ -864,6 +928,7 @@
 
   function pickStyle(id) {
     rt.letterStyle = id;
+    scheduleDraft();
     var grid = $('#styleGrid');
     if (!grid) return;
     $$('.style-chip', grid).forEach(function (el) {
@@ -963,7 +1028,8 @@
           '    <span class="letter-main">' +
           '      <span class="letter-name">' + esc(m.nick) + '</span>' +
           '      <span class="letter-style" title="信封样式 ' + esc(styleById(m.style).name) + '">' + styleById(m.style).icon + '</span>' +
-          '      <span class="letter-meta">' + esc(fmtDate(l.receivedAt)) + (m.contact ? ' · ' + esc(m.contact) : '') + '</span>' +
+          '      <span class="letter-meta">' + esc(fmtDate(l.receivedAt)) + (m.contact ? ' · ' + esc(m.contact) : '') +
+            (m.chars ? ' · ' + m.chars + ' 字' : '') + '</span>' +
           '    </span>' +
           '    ' + badge +
           '  </button>' +
@@ -982,6 +1048,55 @@
       '  </div>' +
       '  <div class="card-body">' + body + '</div>' +
       '</article>';
+  }
+
+  /** 写信记录：封存过的信，丢了还能再复制一份 */
+  function sentCard() {
+    var items = Array.isArray(db.sent) ? db.sent : [];
+    if (!items.length) return '';
+    var rows = items.map(function (s, i) {
+      var st = styleById(s.style);
+      return '' +
+        '<li class="sent-item">' +
+        '  <span class="sent-ico sc-' + st.id + '">' + st.icon + '</span>' +
+        '  <span class="sent-main">' +
+        '    <span class="sent-to">' + esc(s.to || '未署名收信人') + '</span>' +
+        '    <span class="sent-meta">' + esc(fmtDate(s.at)) + ' · ' + (s.chars || 0) + ' 字</span>' +
+        '  </span>' +
+        '  <button type="button" class="btn btn-sm" data-act="copy-sent" data-idx="' + i + '">复制</button>' +
+        '  <button type="button" class="letter-del" data-act="del-sent" data-idx="' + i + '" title="删除">✕</button>' +
+        '</li>';
+    }).join('');
+    return '' +
+      '<article class="card">' +
+      '  <div class="card-head">' +
+      '    <div class="card-icon">📝</div>' +
+      '    <div class="card-title-wrap">' +
+      '      <h2 class="card-title">写信记录</h2>' +
+      '      <p class="card-desc">你封存过的信都留了一份密文在这里，聊天记录丢了可以再来复制。</p>' +
+      '    </div>' +
+      '  </div>' +
+      '  <div class="card-body">' +
+      '    <ul class="sent-list">' + rows + '</ul>' +
+      '    <p class="draft-hint">只保存在这台设备上，最多留 30 封。</p>' +
+      '  </div>' +
+      '</article>';
+  }
+
+  function copySent(idx) {
+    var s = (db.sent || [])[Number(idx)];
+    if (!s) return;
+    var text = '🎄 圣诞树信箱 · 一封时光信\n' + s.text + '\n（把上面整段文字转发给收信人，TA 在圣诞夜打开）';
+    copyText(text).then(function () { toast('这封信的全文已复制', 'ok'); }).catch(function (e) { toast(e.message, 'err'); });
+  }
+
+  function deleteSent(idx) {
+    var i = Number(idx);
+    if (!db.sent || !db.sent[i]) return;
+    db.sent.splice(i, 1);
+    saveDB();
+    renderShell();
+    toast('已删除这条记录');
   }
 
   function accountCard() {
@@ -1102,6 +1217,7 @@
         keyAck: true,
       };
       db.letters = Array.isArray(data.letters) ? data.letters : [];
+      db.sent = Array.isArray(data.sent) ? data.sent : [];
       db.mode = 'mailbox';
       rt.priv2 = db.owner.priv;
       rt.meta = {};
@@ -1380,6 +1496,7 @@
       nickname: nick,
       contact: contact,
       style: styleById(rt.letterStyle).id,
+      chars: text.length,
       ts: Date.now(),
     };
     var bundle;
@@ -1413,6 +1530,19 @@
         bundle.sig = sig;
         var body = K.encodeLetter(bundle);
         rt.sealedText = '🎄 圣诞树信箱 · 一封时光信\n' + body + '\n（把上面整段文字转发给收信人，TA 在圣诞夜打开）';
+        /* 记一笔「写过什么」，丢了也能从这里再复制一份 */
+        db.sent = Array.isArray(db.sent) ? db.sent : [];
+        db.sent.unshift({
+          id: id,
+          at: Date.now(),
+          to: share.label || '',
+          style: styleById(rt.letterStyle).id,
+          chars: text.length,
+          text: body,
+        });
+        if (db.sent.length > 30) db.sent.length = 30;
+        clearDraft();
+        saveDB();
         rt.busy = false;
         renderShell();
         setTimeout(openSealedModal, 260);
@@ -1567,6 +1697,7 @@
         '    <span data-cd="d">--</span> 天 ' +
         '    <span data-cd="h">--</span> : <span data-cd="m">--</span> : <span data-cd="s">--</span>' +
         '  </div>' +
+        (m.chars ? '  <p class="lv-chars">这封信有 <b>' + m.chars + '</b> 字</p>' : '') +
         '</div>' +
         '<div class="note" style="margin-top:14px"><span>🔐</span><span>现在能看到的只有<b>发信人的署名和信封样式</b>。</span></div>';
     }
@@ -1706,6 +1837,7 @@
       fp: db.owner ? db.owner.fp : '',
       priv: db.owner ? db.owner.priv : null,
       letters: db.letters,
+      sent: Array.isArray(db.sent) ? db.sent : [],
     };
     return 'CMB2-BACKUP.' + K.b64u(K.utf8(JSON.stringify(payload)));
   }
@@ -1774,6 +1906,8 @@
         break;
       case 'download-backup': downloadBackup(); break;
       case 'pick-style': pickStyle(node.getAttribute('data-style')); break;
+      case 'copy-sent': copySent(node.getAttribute('data-idx')); break;
+      case 'del-sent': deleteSent(node.getAttribute('data-idx')); break;
       case 'make-poster': openPoster(); break;
       case 'download-poster': downloadPoster(); break;
       case 'create-mailbox': startCreate(); break;
@@ -1866,6 +2000,9 @@
         rt.shareTimer = setTimeout(readShareInput, 220);
       }
       if (t.id === 'setupName') fitNameWidth(t);
+      if (t.id === 'shareInput' || t.id === 'nickInput2' || t.id === 'contactInput' || t.id === 'msgInput') {
+        scheduleDraft();
+      }
     });
 
     document.addEventListener('keydown', function (ev) {
@@ -1971,6 +2108,8 @@
     bindEvents();
 
     db = loadDB();
+    rt.draft = loadDraft();
+    if (rt.draft && rt.draft.style) rt.letterStyle = rt.draft.style;
     rt.priv2 = db.owner && db.owner.priv ? db.owner.priv : null;
 
     var p = urlParams();
