@@ -318,6 +318,12 @@
           rt.key1Error = '这把阅读密钥与网页里的公钥1 不匹配';
           return;
         }
+        /* 时间闸门：钥匙提前放出来了也不启用，等解锁时间到 */
+        if (leftMs() > 0) {
+          rt.key1State = 'early';
+          rt.key1Error = '';
+          return;
+        }
         return K.importPrivateJwk(jwk).then(function () {
           rt.key1 = jwk;
           rt.key1State = 'valid';
@@ -476,6 +482,14 @@
 
   function tick() {
     var p = leftParts();
+
+    /* 时间闸门放开的那一刻：自动取用已经在页面里的阅读密钥 */
+    if (rt.key1State === 'early' && p.total <= 0) {
+      rt.key1State = 'placeholder';
+      resolveKey1().then(function () { return refreshAll(); });
+      return;
+    }
+
     $$('[data-cd]').forEach(function (n) {
       var k = n.getAttribute('data-cd');
       n.textContent = k === 'd' ? String(p.d) : k === 'h' ? pad2(p.h) : k === 'm' ? pad2(p.m) : pad2(p.s);
@@ -675,6 +689,8 @@
         note.classList.add('is-open');
       } else if (rt.key1State === 'invalid') {
         note.textContent = '⚠️ 开信的钥匙有问题：' + rt.key1Error;
+      } else if (rt.key1State === 'early') {
+        note.innerHTML = '🔒 开信的钥匙已经就位，<span data-cd-text></span>后自动启用。';
       } else if (leftMs() > 0) {
         note.innerHTML = db.owner
           ? '圣诞夜会公布开信的钥匙。<span data-cd-text></span>后，树上的信就能拆开。'
@@ -1813,7 +1829,8 @@
       p('每个信箱还有一个「指纹」：公钥的 SHA-256 前 22 位。名字可以重名，指纹不会；海报上印的就是它，用来防止有人拿一个「名字对、公钥不对」的假分享码冒充收信人。') +
 
       h('5 · 时间锁有多硬') +
-      p('诚实地说：<b>「不到圣诞读不了」靠的是私钥1 还没公布</b>，不是数学上的时间锁。任何拿到私钥1 的人，任何时间都能解。真正的定时公开需要可信时间源（drand / tlock 这类），本页面没有用。') +
+      p('这一版加了一道<b>时间闸门</b>：即使阅读密钥已经写进网页，只要还没到 12 月 25 日 00:00（东八区），页面也不会启用它 —— 提前部署只会看到「钥匙已就位，到点自动启用」。') +
+      p('但要诚实：闸门是浏览器端判断时间的，改本机时钟或改代码就能绕过；真正「数学上到点才能解」需要可信时间源（drand / tlock 这类），本页面没有用。所以本质上仍然是<b>私钥1 在圣诞夜才公布</b>。') +
 
       h('6 · 没有任何网络请求') +
       p('页面只有 ' + code('index.html') + ' + 4 个本地 JS/CSS 文件，打开浏览器开发者工具的 Network 面板可以看到：除了这些静态文件，没有任何请求。二维码、海报都是本机 Canvas 画的，不调用任何在线服务。') +
