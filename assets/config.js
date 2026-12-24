@@ -28,7 +28,7 @@ window.CMB_CONFIG = {
      · 也可以不改这个文件，直接访问 index.html#k1=CMB2-K1.xxxxx
      · ⚠️ 千万不要把私钥写进公开的网页 / 仓库 —— 那就等于提前公开了。
      ------------------------------------------------------------------ */
-  privateKey1: 'REPLACE_ME_AT_CHRISTMAS',
+  privateKey1: 'CMB2-K1.eyJrdHkiOiJFQyIsImNydiI6IlAtMjU2IiwieCI6IlFCQ2hnYXBDWS1vR0ktQTRTcnFDMS1EMmhXY0IyTFdzX3BqV1BpcG91ck0iLCJ5IjoiZ1FqYl9ENzRvbFBKY210OUZlcjFWWHpnQjhXVnVPODE4a05qMXhndWF2SSIsImQiOiJINGFSY2lYRFZQLW1KUksxUERUd1c5UUQ5TXNadjdJT3A2QjdXTUp2RDhNIn0',
 
   /* ------------------------------------------------------------------
      开启时间（东八区）。
