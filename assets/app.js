@@ -689,9 +689,8 @@
         note.classList.add('is-open');
       } else if (rt.key1State === 'invalid') {
         note.textContent = '⚠️ 开信的钥匙有问题：' + rt.key1Error;
-      } else if (rt.key1State === 'early') {
-        note.innerHTML = '🔒 开信的钥匙已经就位，<span data-cd-text></span>后自动启用。';
       } else if (leftMs() > 0) {
+        /* 'early'（钥匙已就位但没到点）也走这一支：界面和占位符时一模一样 */
         note.innerHTML = db.owner
           ? '圣诞夜会公布开信的钥匙。<span data-cd-text></span>后，树上的信就能拆开。'
           : '正文被两把钥匙锁着，圣诞夜才会打开。<span data-cd-text></span>后。';
